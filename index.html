@@ -40,7 +40,7 @@ const center={x:9.5,y:9.5}, spawns=[{x:1.5,y:8.5,a:0},{x:17.5,y:8.5,a:Math.PI}];
 function resize(){canvas.width=Math.max(400,Math.min(1280,Math.floor(innerWidth*.8)));canvas.height=Math.max(260,Math.floor(canvas.width*innerHeight/innerWidth));if(canvas.height>1000)canvas.height=1000}
 addEventListener('resize',resize);resize();
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
-function at(x,y){return map[Math.floor(y)]?.[Math.floor(x)]??'#'}
+function at(x,y){const cell=map[Math.floor(y)]?.[Math.floor(x)]??'#';return cell==='s'||cell==='d'||cell==='b'?cell:cell==='.'?'.':'#'}
 function blocked(x,y,r=.19){return [[-r,-r],[-r,r],[r,-r],[r,r]].some(([a,b])=>at(x+a,y+b)!=='.')}
 function step(p,dx,dy,r=.19){if(!blocked(p.x+dx,p.y,r))p.x+=dx;if(!blocked(p.x,p.y+dy,r))p.y+=dy}
 function ray(x,y,a,max=24){const dx=Math.cos(a),dy=Math.sin(a),ix=Math.floor(x),iy=Math.floor(y),sx=dx<0?-1:1,sy=dy<0?-1:1,ddx=Math.abs(1/(dx||.000001)),ddy=Math.abs(1/(dy||.000001));let mx=ix,my=iy,tx=(dx<0?x-ix:ix+1-x)*ddx,ty=(dy<0?y-iy:iy+1-y)*ddy,d=0,side=0;while(d<max){if(tx<ty){d=tx;tx+=ddx;mx+=sx;side=0}else{d=ty;ty+=ddy;my+=sy;side=1}const cell=map[my]?.[mx]??'#';if(cell!=='.')return{d,cell,x:mx,y:my,side,u:side?(x+dx*d)%1:(y+dy*d)%1}}return{d:max,cell:'.'}}
@@ -93,7 +93,7 @@ addEventListener('beforeunload',()=>{if(net)navigator.sendBeacon?.('/api/leave',
 function returnToMenu(title,detail){
  mode='menu';leave();mouse.fire=mouse.ads=false;document.exitPointerLock?.();
  overlay.innerHTML='<section class="card"><div class="eyebrow">DELTA SECTOR / MATCH REPORT</div><h2>'+title+'</h2><p>'+detail+'</p><button id="start">SOLO / VS BOT</button> <button id="lan">LAN TEST / VS PLAYER</button></section>';
- overlay.classList.remove('hidden');document.querySelector('#start').onclick=startBot;document.querySelector('#lan').onclick=startLan;document.querySelector('#lan').hidden=location.protocol==='file:';
+ overlay.classList.remove('hidden');document.querySelector('#start').onclick=startBot;const lanButton=document.querySelector('#lan');if(lanButton){lanButton.onclick=startLan;lanButton.hidden=location.protocol==='file:'}
 }
 async function startLan(){
  if(!/^https?:$/.test(location.protocol)){returnToMenu('LAN SERVER REQUIRED','Open the game through the local server to play against a friend. Solo play works from this file.');return}
@@ -107,7 +107,7 @@ function start(){if(mode==='menu'||mode==='over'||mode==='won')reset();mode='pla
 function screen(title,detail,button){overlay.innerHTML='<section class="card"><div class="eyebrow">DELTA SECTOR / OPS</div><h2>'+title+'</h2><p>'+detail+'</p><button id="start">'+button+'</button></section>';overlay.classList.remove('hidden');document.querySelector('#start').onclick=start}
 function end(win){returnToMenu(win?'MATCH WON':'MATCH LOST','Round score '+wins+' – '+losses+' · '+(win?'Victory secured.':'Ready for another duel?'))}
 function pause(){if(mode!=='playing')return;mouse.fire=mouse.ads=false;if(gameType==='lan'){document.exitPointerLock?.();status.textContent='Click arena to regain mouse control.';return}mode='paused';document.exitPointerLock?.();screen('OPERATION PAUSED','Resume when you are ready. Your progress is held.','RESUME')}
-document.querySelector('#start').onclick=startBot;document.querySelector('#lan').onclick=startLan;document.querySelector('#lan').hidden=location.protocol==='file:';
+document.querySelector('#start').onclick=startBot;
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)status.textContent='';else if(mode==='playing'&&gameType==='bot')pause()});
 addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='Enter'&&mode==='menu')startBot();else if(e.code==='Enter'&&mode==='paused')start();if(e.code==='Escape'&&mode==='playing')pause();if(mode==='playing'&&!e.repeat){if(e.code==='KeyR')reload();if(e.code==='KeyE')deploy()}});
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.fire=mouse.ads=false});
