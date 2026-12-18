@@ -9,7 +9,7 @@
 </head>
 <body>
 <canvas id="view" aria-label="First-person shooter game"></canvas>
-<div id="overlay"><section class="card"><div class="eyebrow">DELTA SECTOR / OFFLINE OPERATIONS</div><h1>BREACHLINE</h1><p>A best-of-five tactical duel in a mirrored industrial arena. Break through cover, bait your opponent and control three attack routes.</p><div class="controls"><span><strong>WASD</strong> Move</span><span><strong>MOUSE</strong> Aim</span><span><strong>LMB</strong> Fire</span><span><strong>RMB</strong> Aim down sights</span><span><strong>R</strong> Reload</span><span><strong>E</strong> Deploy cover</span><span><strong>SHIFT</strong> Sprint</span><span><strong>ESC</strong> Pause</span></div><button id="start">SOLO / VS BOT</button> <button id="lan">LAN TEST / VS PLAYER</button><p class="small">Desktop keyboard and mouse · First to three round wins</p></section></div>
+<div id="overlay"><section class="card"><div class="eyebrow">DELTA SECTOR / OFFLINE OPERATIONS</div><h1>BREACHLINE</h1><p>A best-of-five tactical duel in a mirrored industrial arena. Break through cover, bait your opponent and control three attack routes.</p><div class="controls"><span><strong>WASD</strong> Move</span><span><strong>MOUSE</strong> Aim</span><span><strong>LMB</strong> Fire</span><span><strong>RMB</strong> Aim down sights</span><span><strong>R</strong> Reload</span><span><strong>E</strong> Deploy cover</span><span><strong>SHIFT</strong> Sprint</span><span><strong>ESC</strong> Pause</span></div><button id="start">START BOT MATCH</button><p class="small">Difficulty <select id="difficulty"><option value="rookie">Rookie</option><option value="standard" selected>Standard</option><option value="veteran">Veteran</option></select> · First to three round wins</p></section></div>
 <div class="status" id="status"></div>
 <script>
 'use strict';
@@ -35,7 +35,7 @@ const half=[
 '#........',
 '#########'];
 const layout=half.map((row,y)=>row+(y===0||y===18?'#':[2,5,13,16].includes(y)?'b':'.')+row.split('').reverse().join(''));
-const N=layout.length, TAU=Math.PI*2, keys={}, mouse={fire:false,ads:false}; let map,cover,enemies,player,wave=1,score=0,relay,mode='menu',nextWave=0,toast='',toastT=0,last=0,depth=[],sound,flash=0,damage=0; let gameType='bot',wins=0,losses=0,roundDone=false,net=null,queue=[],pollBusy=false,netError=0;
+const N=layout.length, TAU=Math.PI*2, keys={}, mouse={fire:false,ads:false}; let map,cover,enemies,player,wave=1,score=0,relay,mode='menu',nextWave=0,toast='',toastT=0,last=0,depth=[],sound,flash=0,damage=0; let gameType='bot',botDifficulty='standard',wins=0,losses=0,roundDone=false,net=null,queue=[],pollBusy=false,netError=0;
 const center={x:9.5,y:9.5}, spawns=[{x:1.5,y:8.5,a:0},{x:17.5,y:8.5,a:Math.PI}];
 function resize(){canvas.width=Math.max(400,Math.min(1280,Math.floor(innerWidth*.8)));canvas.height=Math.max(260,Math.floor(canvas.width*innerHeight/innerWidth));if(canvas.height>1000)canvas.height=1000}
 addEventListener('resize',resize);resize();
@@ -54,7 +54,8 @@ function setupArena(){
 function beginRound(){
  setupArena();const slot=gameType==='lan'?(net?.slot??0):0,spawn=spawns[slot],other=spawns[1-slot];
  player={...spawn,hp:100,ammo:24,reserve:96,plates:3,fireTime:0,reloadTime:0,walk:0,recoil:0};
- enemies=gameType==='bot'?[{...other,hp:100,shot:1.1,hit:0,phase:Math.random()*TAU,speed:2.2}]:[];
+ const tune={rookie:{aim:0.34,damage:7,delay:1.5,speed:1.65},standard:{aim:0.58,damage:12,delay:1.0,speed:2.2},veteran:{aim:0.82,damage:17,delay:0.72,speed:2.6}}[botDifficulty];
+ enemies=gameType==='bot'?[{...other,hp:100,shot:tune.delay,hit:0,phase:Math.random()*TAU,speed:tune.speed,aim:tune.aim,damage:tune.damage,shotDelay:tune.delay}]:[];
  roundDone=false;nextWave=0;flash=damage=0;
  say('ROUND '+wave+' / FIRST TO 3');beep(410,.2,.055)
 }
@@ -101,7 +102,7 @@ async function startLan(){
  catch(e){returnToMenu('UNABLE TO JOIN',String(e).includes('409')?'The match is full.':'Check that the local server is running.')}
 }
 function requestLock(){try{const p=canvas.requestPointerLock?.();if(p?.catch)p.catch(()=>{status.textContent='Mouse lock unavailable — use arrow keys or drag to aim.'})}catch{status.textContent='Mouse lock unavailable — use arrow keys or drag to aim.'}}
-function startBot(){gameType='bot';leave();reset();start()}
+function startBot(){gameType='bot';const choice=document.querySelector('#difficulty');botDifficulty=choice?.value||botDifficulty;leave();reset();start()}
 function start(){if(mode==='menu'||mode==='over'||mode==='won')reset();mode='playing';overlay.classList.add('hidden');status.textContent='';try{sound=sound||new (window.AudioContext||window.webkitAudioContext)();sound.resume()}catch{}requestLock()}
 function screen(title,detail,button){overlay.innerHTML='<section class="card"><div class="eyebrow">DELTA SECTOR / OPS</div><h2>'+title+'</h2><p>'+detail+'</p><button id="start">'+button+'</button></section>';overlay.classList.remove('hidden');document.querySelector('#start').onclick=start}
 function end(win){returnToMenu(win?'MATCH WON':'MATCH LOST','Round score '+wins+' – '+losses+' · '+(win?'Victory secured.':'Ready for another duel?'))}
@@ -124,7 +125,7 @@ if(gameType==='bot')for(const e of enemies){
  if(sees){const a=Math.atan2(player.y-e.y,player.x-e.x),strafe=Math.sin(performance.now()/1250+e.phase)>0?1:-1;
  e.a=a;const forward=pd>5.2?.85:pd<2.2?-.6:0;
  step(e,(Math.cos(a)*forward-Math.sin(a)*strafe)*e.speed*dt,(Math.sin(a)*forward+Math.cos(a)*strafe)*e.speed*dt,.23);
- if(e.shot<=0){e.shot=.85+Math.random()*.55;if(Math.random()<(pd<4?.85:.60)&&line(e,player)){player.hp=Math.max(0,player.hp-12);damage=.24;beep(90,.07,.05)}}
+ if(e.shot<=0){e.shot=e.shotDelay*(.85+Math.random()*.3);if(Math.random()<(pd<4?e.aim:Math.max(.12,e.aim-.22))&&line(e,player)){player.hp=Math.max(0,player.hp-e.damage);damage=.24;beep(90,.07,.05)}}
  }else route(e,player,dt);
  const obstruction=ray(e.x,e.y,Math.atan2(player.y-e.y,player.x-e.x),2.2);if(obstruction.cell==='b'&&obstruction.d<2.2&&e.shot<=0){hitCover(obstruction,26);e.shot=.7}
  }
@@ -155,7 +156,7 @@ const bob=Math.sin(player.walk)*H*.009,gunX=W*(mouse.ads?.5:.68),gy=H*.76+bob+pl
 ctx.save();ctx.translate(gunX,gy);ctx.scale(gw,gw);ctx.fillStyle='#111b20';ctx.beginPath();ctx.moveTo(-.42,.10);ctx.lineTo(-.18,-.74);ctx.lineTo(.13,-.79);ctx.lineTo(.35,.12);ctx.lineTo(.57,1.65);ctx.lineTo(-.62,1.65);ctx.closePath();ctx.fill();rect(-.18,-.82,.36,.78,'#374a4f');rect(-.1,-.93,.2,.13,'#101a1c');rect(-.21,-.34,.42,.63,'#647171');rect(-.13,-.26,.06,.42,'#a0a68f');rect(.16,.25,.21,1.1,'#283237');rect(-.48,.53,.82,.51,'#343c37');rect(-.38,.66,.24,.55,'#8d7750');if(flash){ctx.fillStyle='#ffd680';ctx.beginPath();ctx.moveTo(0,-1.5);ctx.lineTo(-.18,-1.1);ctx.lineTo(-.55,-1.02);ctx.lineTo(-.15,-.91);ctx.lineTo(.2,-.9);ctx.lineTo(.48,-1.13);ctx.lineTo(.15,-1.11);ctx.closePath();ctx.fill()}ctx.restore();
 if(damage){rect(0,0,W,H,'rgba(183,49,33,'+(damage*.56)+')')}
 const mid=W*.5;rect(mid-1,horizon-10,2,5,'#e5f4db');rect(mid-1,horizon+5,2,5,'#e5f4db');rect(mid-10,horizon-1,5,2,'#e5f4db');rect(mid+5,horizon-1,5,2,'#e5f4db');
-const fs=Math.max(11,H*.022),pad=H*.035;rect(pad,pad,W*.27,H*.10,'#081316cf');txt('YOU '+wins+'  —  '+losses+' RIVAL',pad+10,pad+fs*1.25,fs,'#a7e1ca','left',true);txt('FIRST TO THREE',pad+10,pad+fs*2.2,fs*.76,'#a6b8b8');txt('ROUND '+wave+' / 5',W-pad,pad+fs,fs,'#f1dbab','right',true);txt(gameType==='bot'?'VS BOT':'VS PLAYER',W-pad,pad+fs*2.2,fs,'#a6b8b8','right');
+const fs=Math.max(11,H*.022),pad=H*.035;rect(pad,pad,W*.27,H*.10,'#081316cf');txt('YOU '+wins+'  —  '+losses+' RIVAL',pad+10,pad+fs*1.25,fs,'#a7e1ca','left',true);txt('FIRST TO THREE',pad+10,pad+fs*2.2,fs*.76,'#a6b8b8');txt('ROUND '+wave+' / 5',W-pad,pad+fs,fs,'#f1dbab','right',true);txt(gameType==='bot'?'VS '+botDifficulty.toUpperCase():'VS PLAYER',W-pad,pad+fs*2.2,fs,'#a6b8b8','right');
 rect(pad,H-pad-fs*3.3,W*.29,fs*3.3,'#081316d9');txt('VITALS '+Math.max(0,Math.ceil(player.hp)),pad+10,H-pad-fs*1.9,fs*1.2,player.hp<30?'#ff896e':'#e7e8db','left',true);rect(pad+10,H-pad-fs*.9,W*.29-20,6,'#344a4c');rect(pad+10,H-pad-fs*.9,Math.max(0,(W*.29-20)*player.hp/100),6,player.hp<30?'#f9755d':'#a8dfc8');rect(W-pad-W*.26,H-pad-fs*3.3,W*.26,fs*3.3,'#081316df');txt(player.reloadTime?'RELOAD':String(player.ammo).padStart(2,'0')+' / '+player.reserve,W-pad-10,H-pad-fs*1.6,fs*1.55,'#ffe0a1','right',true);txt('COVER '+player.plates+'  [E]',W-pad-10,H-pad-fs*.48,fs,'#cbd2c6','right');
 const m=Math.min(H*.19,W*.22),cell=m/N,mx=W-pad-m,my=pad+fs*3;rect(mx-4,my-4,m+8,m+8,'#101a20d9');for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(map[y][x]!=='.')rect(mx+x*cell,my+y*cell,cell-.5,cell-.5,map[y][x]==='b'?'#a87c4b':'#42565b');for(const e of enemies)rect(mx+e.x*cell-2,my+e.y*cell-2,4,4,'#f27b5f');ctx.save();ctx.translate(mx+player.x*cell,my+player.y*cell);ctx.rotate(player.a);ctx.fillStyle='#fff2bf';ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-3,-3);ctx.lineTo(-3,3);ctx.fill();ctx.restore();
 if(toastT>0){txt(toast,W/2,H*.17,fs,'#fff1c9','center',true)}if(mode==='waiting')txt('WAITING FOR OPPONENT',W/2,H*.40,fs*1.3,'#ffe0a1','center',true);if(nextWave>0)txt('NEXT ROUND IN '+Math.ceil(nextWave),W/2,H*.22,fs,'#e4c789','center',true)}
