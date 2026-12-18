@@ -1,11 +1,10 @@
 # Breachline
 
-An original single-player tactical arena shooter for desktop browsers.
+Original desktop tactical arena shooter, played offline against a bot.
 
-- Win by defeating enemy waves and defending the objective.
-- Move, aim, fire, reload, use cover and manage barricades.
-- Lose if health or the objective is depleted.
-- Increase pressure over successive waves.
-- Use a clean, stylized industrial arena, distinct UI and readable feedback.
-- Deliver one offline HTML file, with no installation, accounts or hosting.
-- Milestones: playable loop, finish/restart, then browser verification.
+## Current game
+- Best of five rounds. First to three wins.
+- Movements, sprinting, aiming down sights, shooting and reloading.
+- A mirrored 19-by-19 industrial arena with three routes, sightline breaks and destructible or deployable cover.
+- Bot navigation, strafing, line-of-sight combat and cover destruction.
+- Start directly from index.html. Multiplayer is future work.

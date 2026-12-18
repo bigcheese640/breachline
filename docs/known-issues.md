@@ -1,4 +1,5 @@
 # Known issues
 
-- Full victory run and balance have not been playtested.
-- Desktop solo prototype, with a simple raycast arena and procedural visuals.
+- Full manual match victory and difficulty balance still need playtesting.
+- Local multiplayer API has been checked, but full two-browser multiplayer and internet play remain future work.
+- Graphics are intentionally lightweight retro 3D.
