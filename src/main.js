@@ -4,7 +4,9 @@ import { MAP_LIST, MAPS } from './logic/maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { Hud } from './ui/hud.js';
 import { Tips } from './ui/tips.js';
-import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, hideOverlay, setPreview } from './ui/menus.js';
+import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, showOnline, showJoinCode, showWait, hideOverlay, setPreview } from './ui/menus.js';
+import { NetSync } from './logic/netsync.js';
+import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS } from './logic/weapons.js';
 import { initAudio, playEvent } from './audio.js';
@@ -16,11 +18,11 @@ const mapDef = MAPS[S.lastMap] || MAP_LIST[0];
 const game = new Game({ mapDef, difficulty: S.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
 const renderer = new Renderer(canvas, S.gfx); renderer.setMap(game.world, mapDef.theme);
 const hud = new Hud(document.querySelector('#hud')), tips = new Tips(document.querySelector('#hud'));
-let state = 'menu', last = 0, cancelPick = null, holdT = 0; // menu | pick | hold (round built, waiting for the click that gives mouse lock) | playing | paused | report
+let state = 'menu', last = 0, cancelPick = null, holdT = 0, online = null; // state: menu | pick | hold (round built, waiting for the click that gives mouse lock) | playing | paused | report; online = { link, sync } during an online match
 const keys = {}, mouse = { fire: false, ads: false };
 
 function requestLock() { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
-function toMenu() { cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }), onPractice: () => showMaps(S, { practice: true, onBack: toMenu, onPlay: m => startMatch(m, true) }) }); }
+function toMenu() { closeOnline(true); cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }), onPractice: () => showMaps(S, { practice: true, onBack: toMenu, onPlay: m => startMatch(m, true) }), onOnline: onlineMenu }); }
 function startMatch(map = game.mapDef, practice = false) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
   const diff = practice ? 'rookie' : S.difficulty;
@@ -30,7 +32,10 @@ function startMatch(map = game.mapDef, practice = false) {
 }
 function enterPick() {
   state = 'pick'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
-  cancelPick = showPick(S, game, { onPick: id => { game.pick(id); hold(); } });
+  cancelPick = showPick(S, game, { onPick: id => {
+    if (!online) { game.pick(id); hold(); return; }
+    online.sync.pickLocal(id); if (game.phase === 'pick') showWait({ title: 'WAITING FOR FRIEND', text: 'Your gun is locked in. The round starts when your friend has picked too.' }); // onStart (hold) takes over when both are in
+  } });
 }
 // Round is built but frozen (the loop only runs the game while 'playing') until the mouse is locked. A click on LOCK IN gets the lock within a few ms; the 10 s auto-pick has no click, so the lock fails and the player must click CLICK TO DEPLOY first.
 function go() { clearTimeout(holdT); if (state !== 'hold') return; state = 'playing'; hideOverlay(); requestLock(); }
@@ -41,13 +46,51 @@ function hold() {
 function pause() {
   if (state !== 'playing') return;
   state = 'paused'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
-  showPause({ onResume: () => { state = 'playing'; hideOverlay(); requestLock(); }, onMenu: toMenu });
+  showPause({ onResume: () => { state = 'playing'; hideOverlay(); requestLock(); }, onMenu: toMenu, online: !!online });
 }
 function endMatch() {
   state = 'report'; document.exitPointerLock?.(); hud.show(false);
-  const won = game.wins >= 3, r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); won ? r.w++ : r.l++; S.tips = false; saveSettings(S); // tips are for the first match only
-  showReport(game, { onAgain: () => { startMatch(); }, onMenu: toMenu });
+  if (online) showReport(game, { online: true, onAgain: () => { showWait({ title: 'WAITING FOR FRIEND', text: 'Rematch on the same map starts when your friend clicks PLAY AGAIN too.', onCancel: toMenu, cancelLabel: 'LEAVE' }); online.sync.wantAgain(); }, onMenu: toMenu });
+  else {
+    const won = game.wins >= 3, r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); won ? r.w++ : r.l++; S.tips = false; saveSettings(S); // tips are for the first match only
+    showReport(game, { onAgain: () => { startMatch(); }, onMenu: toMenu });
+  }
 }
+
+// --- online 1v1 (room code over PeerJS; rules in logic/netsync.js)
+function onlineMenu() { showOnline({ onBack: toMenu, onHost: () => showMaps(S, { online: true, onBack: onlineMenu, onPlay: hostGame }), onJoin: () => showJoinCode({ onBack: onlineMenu, onJoin: joinGame }) }); }
+function hostGame(map) {
+  S.lastMap = map.id; saveSettings(S);
+  const cancel = hostRoom({
+    onCode: code => showWait({ title: 'YOUR ROOM CODE', big: code, text: 'Tell your friend: ONLINE, then JOIN, then type this code. Waiting for friend…', onCancel: () => { cancel(); onlineMenu(); } }),
+    onJoin: link => startOnline(link, true, map), onError: m => showWait({ title: 'COULDN\'T START A ROOM', text: m, onCancel: onlineMenu, cancelLabel: 'BACK' }),
+  });
+  showWait({ title: 'CONNECTING…', text: 'Opening your room.', onCancel: () => { cancel(); onlineMenu(); } });
+}
+function joinGame(raw) {
+  const code = cleanCode(raw), cancel = joinRoom(code, { onOpen: link => startOnline(link, false), onError: m => showWait({ title: 'COULDN\'T JOIN', text: m, onCancel: onlineMenu, cancelLabel: 'BACK' }) });
+  showWait({ title: 'CONNECTING…', text: 'Joining room ' + code + '…', onCancel: () => { cancel(); onlineMenu(); } });
+}
+function startOnline(link, host, map) {
+  const sync = new NetSync(game, host, s => link.send(s), {
+    onHello: id => beginOnline(MAPS[id]), onStart: hold, onLeave: friendLeft,
+    onRestart: () => { hud.reset(); enterPick(); },
+  });
+  online = { link, sync }; link.onMessage = raw => online?.sync.receive(raw); link.onClose = friendLeft;
+  if (host) { sync.hello(map.id); beginOnline(map); } else showWait({ title: 'CONNECTED', text: 'Getting the map from your friend…' });
+}
+function beginOnline(map) { // host picks the map; both sides load it, then the usual gun pick starts the round
+  initAudio(); game.practice = false;
+  if (map.id !== game.mapDef.id) { game.loadMap(map); renderer.setMap(game.world, map.theme); } else game.newMatch();
+  hud.show(true); hud.reset(); tips.reset(); enterPick();
+}
+function closeOnline(tell) { const o = online; if (!o) return; online = null; game.remote = false; game.slot = 0; if (tell) o.sync.bye(); o.link.close(); }
+function friendLeft() {
+  if (!online) return;
+  closeOnline(false); cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false);
+  showWait({ title: 'FRIEND LEFT', text: 'The other player left the match or lost connection.', onCancel: toMenu, cancelLabel: 'MAIN MENU' });
+}
+addEventListener('pagehide', () => closeOnline(true));
 
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && state === 'playing') pause(); else if (document.pointerLockElement === canvas && state === 'hold') go(); });
 addEventListener('keydown', e => {
@@ -91,17 +134,23 @@ function drain() {
   game.events.length = 0;
 }
 const STEP = 1 / 50, MAX_STEPS = 5; // longest logic step; a slow frame is split in equal steps so collision/steering behave the same at any frame rate. At most 5 steps (0.1 s) per frame: runs real-time down to 10 fps, a longer stall (tab in background) is dropped instead of spiralling
+function step(dt) { // one tick of game logic (dev: also driven by a timer in a hidden tab, so two-tab online tests work)
+  const run = state === 'playing' || (online && (state === 'hold' || state === 'paused')); // online the friend can't be frozen: the round keeps running behind the pause menu / deploy prompt
+  if (run) {
+    if (state === 'playing') readInput(dt); else Object.assign(game.input, { f: 0, s: 0, sprint: false, fire: false, ads: false });
+    const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)); for (let i = 0; i < n; i++) game.update(dt / n);
+    online?.sync.onEvents(game.events); drain();
+    if (game.phase === 'pick') enterPick(); else if (game.phase === 'matchEnd') endMatch();
+  } else if (online) { online.sync.onEvents(game.events); drain(); } // friend's cover hits etc. arriving while a menu is up
+  online?.sync.update(dt);
+}
 function frame(t) {
   const dt = Math.min(MAX_STEPS * STEP, (t - last) / 1000 || 0); last = t;
-  if (state === 'playing') {
-    readInput(dt);
-    const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)); for (let i = 0; i < n; i++) game.update(dt / n);
-    drain();
-    if (game.phase === 'pick') enterPick(); else if (game.phase === 'matchEnd') endMatch();
-  } else if (state === 'menu') game.player.yaw += dt * 0.08; // slow idle pan behind the menu
+  step(dt);
+  if (state === 'menu') game.player.yaw += dt * 0.08; // slow idle pan behind the menu
   renderer.vm.root.parent.visible = state === 'playing' || state === 'paused' || state === 'hold';
   renderer.frame(game, dt);
-  if (state !== 'menu') { hud.update(game, dt, renderer.fov); tips.update(game, state === 'playing' ? dt : 0, S.tips); }
+  if (state !== 'menu') { hud.update(game, dt, renderer.fov); tips.update(game, state === 'playing' ? dt : 0, S.tips && !online); }
   requestAnimationFrame(frame);
 }
 toMenu(); requestAnimationFrame(frame);
@@ -112,7 +161,7 @@ setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPrev
 if (import.meta.env.DEV) {
   window.__bl = {
     game, renderer, hud, S, mouse, keys,
-    get state() { return state; },
+    get state() { return state; }, get net() { return online; },
     startMatch(d, mapId) {
       if (d) S.difficulty = d; const m = MAPS[mapId] || game.mapDef;
       if (m.id !== game.mapDef.id) { game.loadMap(m, S.difficulty); renderer.setMap(game.world, m.theme); } else game.newMatch(S.difficulty);
@@ -130,6 +179,7 @@ if (import.meta.env.DEV) {
     },
     pause, toMenu,
   };
+  let lastT = performance.now(); setInterval(() => { const t = performance.now(), el = Math.min(2, (t - lastT) / 1000); lastT = t; if (document.hidden) for (let x = 0; x < el; x += 0.05) step(0.05); }, 250); // hidden tabs get no animation frames: keep the logic (and the network) running for two-tab tests
   if (location.hash.startsWith('#bench=')) import('./dev/bench.js').then(m => m.runBench(window.__bl, location.hash.slice(7).split('&')[0]));
   // http://localhost:5179/#play&gun=sniper&map=docks&near&ads&fire jumps straight into a round (handy for screenshots)
   if (location.hash.startsWith('#play')) {

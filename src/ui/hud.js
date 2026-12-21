@@ -43,8 +43,8 @@ export class Hud {
     const [t, b, l, r] = el.xh;
     sty(t, 'transform', `translateY(${-gap - 6}px)`); sty(b, 'transform', `translateY(${gap}px)`); sty(l, 'transform', `translateX(${-gap - 6}px)`); sty(r, 'transform', `translateX(${gap}px)`);
     const xd = p.ads ? 'none' : 'block'; el.xh.forEach(i => sty(i, 'display', xd)); sty(el.scope, 'display', scoped ? 'block' : 'none');
-    txt(el.score, `YOU ${game.wins}  —  ${game.losses} RIVAL`);
-    txt(el.round, game.practice ? `ROUND ${game.round}` : `ROUND ${game.round} / ${FIRST_TO * 2 - 1}`); txt(el.rsub, game.practice ? 'PRACTICE · ESC TO LEAVE' : 'VS ' + DIFFICULTIES[game.difficulty].label.toUpperCase());
+    txt(el.score, `YOU ${game.wins}  —  ${game.losses} ${game.remote ? 'FRIEND' : 'RIVAL'}`);
+    txt(el.round, game.practice ? `ROUND ${game.round}` : `ROUND ${game.round} / ${FIRST_TO * 2 - 1}`); txt(el.rsub, game.practice ? 'PRACTICE · ESC TO LEAVE' : game.remote ? 'ONLINE · 1V1' : 'VS ' + DIFFICULTIES[game.difficulty].label.toUpperCase());
     const hp = Math.max(0, Math.ceil(p.hp)); txt(el.vit, 'VITALS ' + hp); sty(el.vit, 'color', p.hp < 30 ? '#ff896e' : '#e7e8db');
     sty(el.bar, 'width', hp + '%'); sty(el.bar, 'background', p.hp < 30 ? '#f9755d' : '#a8dfc8');
     txt(el.wname, w.name.toUpperCase() + (p.swapT > 0 ? ' · SWAP' : ''));

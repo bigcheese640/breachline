@@ -16,12 +16,12 @@ export function setPreview(kind, id, url) { PREV[kind + ':' + id] = url; overlay
 const img = (kind, id, alt) => `<img data-prev="${kind}:${id}" alt="${alt}" ${PREV[kind + ':' + id] ? `src="${PREV[kind + ':' + id]}" class="ready"` : ''}>`;
 const bind = (sel, fn) => { const e = overlay.querySelector(sel); if (e) e.onclick = fn; return e; };
 
-export function showMenu(S, { onStart, onPractice, onGfx }) {
+export function showMenu(S, { onStart, onPractice, onOnline, onGfx }) {
   const rec = DIFF_IDS.filter(d => S.record[d]).map(d => `${DIFFICULTIES[d].label} ${S.record[d].w}W–${S.record[d].l}L`).join(' · ');
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / OFFLINE OPERATIONS</div><h1>BREACHLINE</h1>
 <p>A best-of-five tactical duel. Break through cover, use the ledges, pick a gun before every round and beat the rival to three wins.</p>
 <div class="controls"><span><strong>WASD</strong> Move</span><span><strong>MOUSE</strong> Aim</span><span><strong>LMB</strong> Fire</span><span><strong>RMB</strong> Aim down sights</span><span><strong>R</strong> Reload</span><span><strong>E</strong> Deploy cover</span><span><strong>SHIFT</strong> Sprint</span><span><strong>1 / 2 / Q / WHEEL</strong> Switch gun</span><span><strong>ARROWS</strong> Look (no mouse lock)</span><span><strong>ESC</strong> Pause</span></div>
-<button id="start">START</button><button id="practice" class="alt" aria-label="Practice: endless rounds against a rival that barely hurts">PRACTICE</button>
+<button id="start">START</button><button id="practice" class="alt" aria-label="Practice: endless rounds against a rival that barely hurts">PRACTICE</button><button id="online" class="alt" aria-label="Online: 1v1 against a friend with a room code">ONLINE</button>
 <div class="settings"><label>Difficulty <select id="difficulty">${DIFF_IDS.map(d => `<option value="${d}"${d === S.difficulty ? ' selected' : ''}>${DIFFICULTIES[d].label}</option>`).join('')}</select></label>
 <label>Graphics <select id="gfx" aria-label="Graphics quality (reloads the page)">${GFX_IDS.map(g => `<option value="${g}"${g === S.gfx ? ' selected' : ''}>${cap(g)}</option>`).join('')}</select></label>
 <label>Tips <input id="tips" type="checkbox"${S.tips ? ' checked' : ''} aria-label="Show how-to-play tips during the next match"></label>
@@ -32,16 +32,16 @@ export function showMenu(S, { onStart, onPractice, onGfx }) {
   overlay.querySelector('#gfx').onchange = e => { S.gfx = e.target.value; saveSettings(S); onGfx?.(); }; // antialias can only change with a new WebGL context, so the page reloads
   overlay.querySelector('#tips').onchange = e => { S.tips = e.target.checked; saveSettings(S); };
   sens.oninput = () => { S.sens = +sens.value; overlay.querySelector('#sensOut').textContent = S.sens.toFixed(2); saveSettings(S); };
-  bind('#practice', onPractice);
+  bind('#practice', onPractice); bind('#online', onOnline);
   bind('#start', onStart).focus();
 }
 
 // Map gallery: shown after START. Enter / click the centre card = play it (difficulty comes from the main menu).
-export function showMaps(S, { onBack, onPlay, practice = false }) {
+export function showMaps(S, { onBack, onPlay, practice = false, online = false }) {
   const startIdx = Math.max(0, MAP_LIST.findIndex(m => m.id === S.lastMap));
   show(`<section class="wide"><div class="eyebrow">MAP SELECT</div><h2>CHOOSE YOUR MAP</h2><div id="gal"></div>
 <div class="actions"><button id="back" class="alt" aria-label="Back to main menu">&larr; BACK</button><button id="play">PLAY</button></div>
-<p class="small">${practice ? '<b>Practice</b>: endless rounds, the rival barely hurts' : `Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b> (change it on the main menu)`} &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
+<p class="small">${online ? '<b>Online 1v1</b>: your friend plays the map you pick' : practice ? '<b>Practice</b>: endless rounds, the rival barely hurts' : `Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b> (change it on the main menu)`} &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
   const play = overlay.querySelector('#play'), cur = i => MAP_LIST[i];
   const label = i => { play.textContent = 'PLAY ' + cur(i).name.toUpperCase(); };
   const g = createGallery(overlay.querySelector('#gal'), {
@@ -84,8 +84,8 @@ export function showPick(S, game, { onPick }) {
   return () => { cleanup?.(); cleanup = null; };
 }
 
-export function showPause({ onResume, onMenu }) {
-  show(`<section class="card"><div class="eyebrow">DELTA SECTOR / OPS</div><h2>OPERATION PAUSED</h2><p>Resume when you are ready. Your progress is held.</p><button id="resume">RESUME</button><button id="menu" class="alt">MAIN MENU</button></section>`);
+export function showPause({ onResume, onMenu, online = false }) {
+  show(`<section class="card"><div class="eyebrow">DELTA SECTOR / OPS</div><h2>OPERATION PAUSED</h2><p>${online ? 'Online: the match keeps running while this is open. MAIN MENU leaves the match.' : 'Resume when you are ready. Your progress is held.'}</p><button id="resume">RESUME</button><button id="menu" class="alt">${online ? 'LEAVE MATCH' : 'MAIN MENU'}</button></section>`);
   bind('#resume', onResume).focus(); bind('#menu', onMenu);
 }
 
@@ -95,11 +95,30 @@ export function showDeploy({ onGo }) {
   bind('#go', onGo).focus();
 }
 
-export function showReport(game, { onAgain, onMenu }) {
+export function showReport(game, { onAgain, onMenu, online = false }) {
   const s = game.stats, won = game.wins >= 3, acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / MATCH REPORT</div><h2>${won ? 'MATCH WON' : 'MATCH LOST'}</h2>
-<p>${won ? 'Victory secured.' : 'Ready for another duel?'} (${DIFFICULTIES[game.difficulty].label})</p>
+<p>${won ? 'Victory secured.' : 'Ready for another duel?'} (${online ? 'online vs friend' : DIFFICULTIES[game.difficulty].label})</p>
 <div class="stats"><span>Rounds <b>${game.wins} – ${game.losses}</b></span><span>Accuracy <b>${acc}%</b></span><span>Headshots <b>${s.headshots}</b></span><span>Shots fired <b>${s.shots}</b></span><span>Damage dealt <b>${Math.round(s.dealt)}</b></span><span>Damage taken <b>${Math.round(s.taken)}</b></span></div>
 <button id="again">PLAY AGAIN</button><button id="menu" class="alt">MAIN MENU</button></section>`);
   bind('#again', onAgain).focus(); bind('#menu', onMenu);
+}
+
+// Online screens. showWait is the one generic panel: a title, optional big room code, text, and a cancel/back button (no button when onCancel is missing).
+export function showOnline({ onHost, onJoin, onBack }) {
+  show(`<section class="card"><div class="eyebrow">ONLINE &middot; 1V1</div><h2>PLAY A FRIEND</h2><p>No account, no server. One of you hosts and gets a short room code, the other joins with it. Same rules as the bot duel: pick a gun each round, first to three.</p>
+<button id="host">HOST A GAME</button><button id="join" class="alt">JOIN WITH A CODE</button><button id="back" class="alt">&larr; BACK</button></section>`);
+  bind('#host', onHost).focus(); bind('#join', onJoin); bind('#back', onBack);
+}
+export function showJoinCode({ onJoin, onBack }) {
+  show(`<section class="card"><div class="eyebrow">ONLINE &middot; 1V1</div><h2>ENTER ROOM CODE</h2><p>Ask your friend for the 4-letter code on their screen.</p>
+<form id="jf"><input id="code" class="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="K7Q2"><br><button id="go" type="submit">JOIN</button><button id="back" type="button" class="alt">&larr; BACK</button></form></section>`);
+  const input = overlay.querySelector('#code'); input.oninput = () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  overlay.querySelector('#jf').onsubmit = e => { e.preventDefault(); if (input.value.length >= 4) onJoin(input.value); else input.focus(); };
+  bind('#back', onBack); input.focus();
+}
+export function showWait({ eyebrow = 'ONLINE &middot; 1V1', title, big = '', text = '', onCancel = null, cancelLabel = 'CANCEL' }) {
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); // text may come from the network: never inject it as markup
+  show(`<section class="card"><div class="eyebrow">${eyebrow}</div><h2>${esc(title)}</h2>${big ? `<div class="bigcode" aria-live="polite">${esc(big)}</div>` : ''}<p>${esc(text)}</p>${onCancel ? `<button id="cancel" class="alt">${esc(cancelLabel)}</button>` : ''}</section>`);
+  if (onCancel) bind('#cancel', onCancel).focus();
 }
