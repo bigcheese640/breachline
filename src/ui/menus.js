@@ -1,7 +1,7 @@
 // Overlay screens: main menu, map gallery, weapon gallery, pause, match report.
 import { DIFFICULTIES, DIFF_IDS } from '../logic/bot.js';
 import { WEAPONS, MAIN_GUNS } from '../logic/weapons.js';
-import { saveSettings } from '../settings.js';
+import { saveSettings, GFX_IDS } from '../settings.js';
 import { MAP_LIST } from '../logic/maps/index.js';
 import { createGallery } from './gallery.js';
 
@@ -16,17 +16,19 @@ export function setPreview(kind, id, url) { PREV[kind + ':' + id] = url; overlay
 const img = (kind, id, alt) => `<img data-prev="${kind}:${id}" alt="${alt}" ${PREV[kind + ':' + id] ? `src="${PREV[kind + ':' + id]}" class="ready"` : ''}>`;
 const bind = (sel, fn) => { const e = overlay.querySelector(sel); if (e) e.onclick = fn; return e; };
 
-export function showMenu(S, { onStart }) {
+export function showMenu(S, { onStart, onGfx }) {
   const rec = DIFF_IDS.filter(d => S.record[d]).map(d => `${DIFFICULTIES[d].label} ${S.record[d].w}W–${S.record[d].l}L`).join(' · ');
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / OFFLINE OPERATIONS</div><h1>BREACHLINE</h1>
 <p>A best-of-five tactical duel. Break through cover, use the ledges, pick a gun before every round and beat the rival to three wins.</p>
 <div class="controls"><span><strong>WASD</strong> Move</span><span><strong>MOUSE</strong> Aim</span><span><strong>LMB</strong> Fire</span><span><strong>RMB</strong> Aim down sights</span><span><strong>R</strong> Reload</span><span><strong>E</strong> Deploy cover</span><span><strong>SHIFT</strong> Sprint</span><span><strong>1 / 2 / Q / WHEEL</strong> Switch gun</span><span><strong>ARROWS</strong> Look (no mouse lock)</span><span><strong>ESC</strong> Pause</span></div>
 <button id="start">START</button>
 <div class="settings"><label>Difficulty <select id="difficulty">${DIFF_IDS.map(d => `<option value="${d}"${d === S.difficulty ? ' selected' : ''}>${DIFFICULTIES[d].label}</option>`).join('')}</select></label>
+<label>Graphics <select id="gfx" aria-label="Graphics quality (reloads the page)">${GFX_IDS.map(g => `<option value="${g}"${g === S.gfx ? ' selected' : ''}>${cap(g)}</option>`).join('')}</select></label>
 <label>Mouse <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="${S.sens}"><output id="sensOut">${S.sens.toFixed(2)}</output></label></div>
 <p class="small">First to three round wins${rec ? ' · Record: ' + rec : ''}</p></section>`);
   const sel = overlay.querySelector('#difficulty'), sens = overlay.querySelector('#sens');
   sel.onchange = () => { S.difficulty = sel.value; saveSettings(S); };
+  overlay.querySelector('#gfx').onchange = e => { S.gfx = e.target.value; saveSettings(S); onGfx?.(); }; // antialias can only change with a new WebGL context, so the page reloads
   sens.oninput = () => { S.sens = +sens.value; overlay.querySelector('#sensOut').textContent = S.sens.toFixed(2); saveSettings(S); };
   bind('#start', onStart).focus();
 }

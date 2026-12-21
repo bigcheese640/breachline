@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { windowTex } from './textures.js';
 
 const mat = o => new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0.05, ...o });
-const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; };
+const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; };
 const rngOf = seed => { let r = seed; return () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296; };
 
 const BUILDERS = {
@@ -35,7 +35,7 @@ const BUILDERS = {
     for (let i = 0; i < 70; i++) { // pine trees in a ring outside the walls
       const a = rnd() * 6.283, r = Math.max(W, H) * 0.62 + 3 + rnd() * 16, x = cx + Math.cos(a) * r * 1.1, z = cz + Math.sin(a) * r, h = 4 + rnd() * 4, t = new THREE.Group();
       t.position.set(x, -1, z); box(0.4, 1.6, 0.4, trunk, 0, 0.8, 0, t);
-      for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.9 - k * 0.45, h * 0.45, 7), k === 2 ? white : green); c.position.y = 1.6 + k * h * 0.28 + h * 0.2; c.castShadow = true; t.add(c); }
+      for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.9 - k * 0.45, h * 0.45, 7), k === 2 ? white : green); c.position.y = 1.6 + k * h * 0.28 + h * 0.2; t.add(c); }
       group.add(t);
     }
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, h = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), white); h.scale.set(14 + rnd() * 8, 4 + rnd() * 4, 14 + rnd() * 8); h.position.set(cx + Math.cos(a) * 52, -1, cz + Math.sin(a) * 52); group.add(h); }
@@ -54,7 +54,7 @@ const BUILDERS = {
       if (Math.abs(x - cx) < W / 2 + w / 2 + 4 && Math.abs(z - cz) < H / 2 + d / 2 + 4) continue;
       const t = tex[n % 4].clone(); t.needsUpdate = true; t.repeat.set(w / 4, h / 4); t.wrapS = t.wrapT = THREE.RepeatWrapping;
       const m = mat({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.32, color: 0xffffff });
-      box(w, h, d, m, x, h / 2 - 1, z, group).castShadow = false; n++;
+      box(w, h, d, m, x, h / 2 - 1, z, group); n++;
     }
   },
   lab(world, T, group) {

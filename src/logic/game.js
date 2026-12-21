@@ -1,6 +1,6 @@
 // Round/match flow, player rules, shooting. Pure logic: the UI/render read this object and drain `events`.
 import { mulberry32 } from './rng.js';
-import { World, EYE } from './world.js';
+import { World, EYE, PLAYER_R, BOT_R } from './world.js';
 import { WEAPONS, MAIN_GUNS, falloff } from './weapons.js';
 import { DIFFICULTIES, makeBot, botUpdate } from './bot.js';
 
@@ -73,14 +73,14 @@ export class Game {
   }
   // Player and bot are solid to each other (only when standing at about the same height).
   separate() {
-    const p = this.player, b = this.bot, min = 0.46;
+    const p = this.player, b = this.bot, min = PLAYER_R + BOT_R;
     if (b.hp <= 0 || Math.abs(p.z - b.z) > 1) return;
     const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy);
     if (d >= min) return;
     const nx = d > 1e-4 ? dx / d : 1, ny = d > 1e-4 ? dy / d : 0, h = (min - d) / 2;
-    const a = this.nudge(p, -nx * h, -ny * h, 0.19), c = this.nudge(b, nx * h, ny * h, 0.23);
-    if (!a) this.nudge(b, nx * h, ny * h, 0.23); // if one is against a wall the other takes the whole push
-    if (!c) this.nudge(p, -nx * h, -ny * h, 0.19);
+    const a = this.nudge(p, -nx * h, -ny * h, PLAYER_R), c = this.nudge(b, nx * h, ny * h, BOT_R);
+    if (!a) this.nudge(b, nx * h, ny * h, BOT_R); // if one is against a wall the other takes the whole push
+    if (!c) this.nudge(p, -nx * h, -ny * h, PLAYER_R);
   }
   nudge(e, sx, sy, r) {
     const W = this.world;
@@ -105,7 +105,7 @@ export class Game {
     const speed = (p.ads ? ADS_SPEED : inp.sprint ? SPRINT : BASE_SPEED) * w.moveMult;
     p.moving = n > 0; p.sprint = n > 0 && inp.sprint && !p.ads;
     if (n) {
-      this.world.step(p, (Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) * speed * dt / n, (Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) * speed * dt / n, 0.19);
+      this.world.step(p, (Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) * speed * dt / n, (Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) * speed * dt / n, PLAYER_R);
       p.walk += dt * speed * 5;
     }
     this.world.settle(p, dt);

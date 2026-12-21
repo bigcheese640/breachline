@@ -56,7 +56,6 @@ export function makeViewModel() {
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xffa23c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 6), flashMat); cone.rotation.x = -X; cone.position.z = -0.14;
   const cone2 = cone.clone(); cone2.rotation.z = X; flash.add(cone, cone2); flash.visible = false; flash.scale.setScalar(0.4);
-  const light = new THREE.PointLight(0xffc070, 0, 2); flash.add(light);
   for (const id of Object.keys(BUILD)) {
     const g = new THREE.Group(); g.userData.muzzleZ = BUILD[id](g);
     // hands/sleeves so it doesn't float
@@ -64,7 +63,7 @@ export function makeViewModel() {
     g.visible = false; root.add(g); guns[id] = g;
   }
   root.add(flash);
-  const st = { cur: null, kick: 0, ads: 0, bob: 0, reload: 0, swap: 0 };
+  const st = { cur: null, kick: 0, ads: 0, bob: 0, reload: 0, swap: 0, mv: 0 };
   return {
     root, guns, flash,
     // p: game.player, w: weapon def; flashT > 0 while the muzzle flash shows
@@ -73,7 +72,7 @@ export function makeViewModel() {
       const g = guns[w.id];
       st.ads += ((p.ads ? 1 : 0) - st.ads) * Math.min(1, dt * 12);
       st.kick += (p.recoil - st.kick) * Math.min(1, dt * 30);
-      st.bob = p.walk; const moving = p.moving ? (p.sprint ? 1.6 : 1) : 0, a = 1 - st.ads * 0.85;
+      st.bob = p.walk; st.mv += ((p.moving ? (p.sprint ? 1.6 : 1) : 0) - st.mv) * Math.min(1, dt * 10); const moving = st.mv, a = 1 - st.ads * 0.85; // eased, so starting/stopping doesn't snap the gun
       const rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / w.reload) * Math.PI) : 0; // 0 -> 1 -> 0 over the reload
       const sw = p.swapT > 0 ? Math.sin((p.swapT / w.swapTime) * Math.PI / 2) : 0; // gun rises from below
       const sprintTilt = p.sprint ? 0.35 : 0;
@@ -82,7 +81,7 @@ export function makeViewModel() {
       g.scale.x = 1 - 0.28 * k; // slimmer gun when aiming so the sights are not buried in the receiver
       g.rotation.set(st.kick * 0.05 + rl * 0.9 + sw * 0.6 - sprintTilt * 0.3, -sprintTilt * 0.6 + rl * 0.3, rl * -0.5 + Math.sin(st.bob * 0.5) * 0.01 * moving);
       flash.visible = flashT > 0 && !(w.id === 'sniper' && st.ads > 0.5);
-      if (flash.visible) { flash.position.copy(g.position).add(new THREE.Vector3(0, 0.02, g.userData.muzzleZ)); flash.rotation.z = Math.random() * 6; light.intensity = 3; }
+      if (flash.visible) { flash.position.set(g.position.x, g.position.y + 0.02, g.position.z + g.userData.muzzleZ); flash.rotation.z = Math.random() * 6; }
       root.visible = !(w.id === 'sniper' && st.ads > 0.9); // scope overlay takes over
     },
   };

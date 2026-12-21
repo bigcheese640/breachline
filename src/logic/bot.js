@@ -1,13 +1,13 @@
 // Bot AI (port of the legacy bot + weapons + 4 difficulties). Runs inside Game.update.
 import { WEAPONS, falloff } from './weapons.js';
-import { EYE } from './world.js';
+import { EYE, BOT_R } from './world.js';
 
 // shotDelay = seconds between shots for a rifle-speed gun (scaled by weapon.botDelay). Tuned with `npm test`.
 export const DIFFICULTIES = {
   rookie: { label: 'Rookie', aim: 0.5, shotDelay: 0.55, react: 0.7, speed: 1.7, head: 0.04, sight: 16 },
-  standard: { label: 'Standard', aim: 0.9, shotDelay: 0.17, react: 0.32, speed: 2.4, head: 0.1, sight: 16 },
-  veteran: { label: 'Veteran', aim: 0.92, shotDelay: 0.16, react: 0.25, speed: 2.7, head: 0.15, sight: 16 },
-  elite: { label: 'Elite', aim: 0.96, shotDelay: 0.125, react: 0.2, speed: 3.0, head: 0.25, sight: 16 },
+  standard: { label: 'Standard', aim: 0.91, shotDelay: 0.15, react: 0.32, speed: 2.4, head: 0.1, sight: 16 },
+  veteran: { label: 'Veteran', aim: 0.95, shotDelay: 0.135, react: 0.25, speed: 2.8, head: 0.15, sight: 16 },
+  elite: { label: 'Elite', aim: 0.97, shotDelay: 0.105, react: 0.2, speed: 3.0, head: 0.25, sight: 16 },
 };
 export const DIFF_IDS = Object.keys(DIFFICULTIES);
 const PISTOL_RANGE = 9; // empty main gun + target closer than this -> draw the pistol
@@ -18,12 +18,13 @@ export function makeBot(spawn, wid, diffId, rng) {
   const D = DIFFICULTIES[diffId], w = WEAPONS[wid];
   return { x: spawn.x, y: spawn.y, z: 0, yaw: spawn.yaw, hp: 100, wid, cur: 'main', mag: w.mag, magSize: w.mag, pmag: WEAPONS.pistol.mag, reload: 0, reloadWhat: 'main',
     shotT: D.shotDelay * w.botDelay, hit: 0, flash: 0, reveal: 0, stepT: 0, spotted: false, phase: rng() * 6.28,
-    wp: null, pathT: 0, viaCover: false, nextIsCover: false, noPath: false, idleT: 0, sees: false };
+    wp: null, pathT: 0, viaCover: false, nextIsCover: false, noPath: false, idleT: 0, sees: false,
+    lostT: 9, flipT: 9, repo: 0, noRet: 0, sdir: rng() < 0.5 ? 1 : -1, sT: 1.25, straight: true, want: false, wantD: 0, wT: 0, wWant: 0, wMoved: 0, unstick: 0, stuckN: 0, nT: 0, nI: 0, hx: new Float32Array(20), hy: new Float32Array(20), hw: new Float32Array(20) };
 }
 
 export function botUpdate(g, dt) {
   const b = g.bot, p = g.player, w = WEAPONS[b.cur === 'pistol' ? 'pistol' : b.wid], D = DIFFICULTIES[g.difficulty], W = g.world;
-  b.hit = Math.max(0, b.hit - dt); b.flash = Math.max(0, b.flash - dt); b.reveal = Math.max(0, b.reveal - dt); b.shotT -= dt; b.pathT -= dt;
+  b.hit = Math.max(0, b.hit - dt); b.flash = Math.max(0, b.flash - dt); b.reveal = Math.max(0, b.reveal - dt); b.shotT -= dt; b.pathT -= dt; b.unstick = Math.max(0, b.unstick - dt);
   if (b.reload > 0 && (b.reload -= dt) <= 0) {
     if (b.reloadWhat === 'pistol') b.pmag = WEAPONS.pistol.mag; else { b.mag = b.magSize; if (b.cur === 'pistol') { b.cur = 'main'; b.shotT = Math.max(b.shotT, 0.3); } }
     g.emit({ type: 'sound', src: b, kind: 'botReloaded' });
@@ -37,16 +38,33 @@ export function botUpdate(g, dt) {
   b.inView = inView;
   if (inView) b.reveal = Math.max(b.reveal, 0.6);
   const speed = D.speed * (w.moveMult || 1);
-  if (sees) {
-    if (!b.spotted) { b.spotted = true; b.shotT = Math.max(b.shotT, D.react); } // reaction time: no instant shot when you peek
-    const a = Math.atan2(p.y - b.y, p.x - b.x), strafe = Math.sin(g.time / 1.25 + b.phase) > 0 ? 1 : -1;
+  b.want = false; b.sT -= dt;
+  if (sees) { if (!b.spotted) { b.spotted = true; b.shotT = Math.max(b.shotT, D.react); } b.lostT = 0; } // reaction time: no instant shot when you peek
+  else { b.spotted = false; b.lostT += dt; }
+  if (sees || (b.lostT < 0.5 && pd < D.sight)) { // keeps fighting for half a second after sight is lost, so a flickering line of sight doesn't make it dither between two behaviours
+    const a = Math.atan2(p.y - b.y, p.x - b.x);
     b.yaw = a;
-    const pref = w.botPref, fwd = pd > pref * 1.15 ? 0.85 : pd < pref * 0.42 ? -0.6 : 0;
-    W.step(b, (Math.cos(a) * fwd - Math.sin(a) * strafe) * speed * dt, (Math.sin(a) * fwd + Math.cos(a) * strafe) * speed * dt, 0.23);
-    if (b.shotT <= 0 && b.reload <= 0) botFire(g, pd);
+    if (b.unstick > 0) botUnstick(b, speed, dt);
+    else {
+      if (b.sT <= 0) { b.sdir = -b.sdir; b.sT = 1.25; }
+      b.flipT += dt; b.repo = Math.max(0, b.repo - dt); b.noRet = Math.max(0, b.noRet - dt);
+      const pref = w.botPref, fwd = pd > pref * 1.15 || (b.repo > 0 && pd > pref * 0.6) ? 0.85 : pd < pref * 0.42 && b.noRet <= 0 ? -0.6 : 0, strafeK = b.repo > 0 && fwd > 0 ? 0 : 1;
+      let fx = Math.cos(a), fy = Math.sin(a), sx = -fy * b.sdir * strafeK, sy = fx * b.sdir * strafeK;
+      if (fwd > 0) { // walking toward you: if a crate/pillar is in the straight line, follow the path instead (re-checked 5x a second)
+        if (b.pathT <= 0) { b.straight = W.walkLine(b.x, b.y, p.x, p.y, BOT_R, b.z); b.pathT = 0.2; if (!b.straight) { const r = W.path(b.x, b.y, p.x, p.y, BOT_R); b.wp = r && r.len > 0 ? r.first : null; } }
+        if (!b.straight && b.wp) { const dx = b.wp[0] - b.x, dy = b.wp[1] - b.y, d = Math.hypot(dx, dy) || 1; fx = dx / d; fy = dy / d; }
+      }
+      const x0 = b.x, y0 = b.y;
+      W.step(b, (fx * fwd + sx) * speed * dt, (fy * fwd + sy) * speed * dt, BOT_R);
+      b.wantD += Math.hypot(fx * fwd + sx, fy * fwd + sy) * speed * dt; b.want = fwd !== 0; // pure strafing at the preferred range is a standoff, not an attempt to get somewhere
+      if (fwd < 0 && (b.x - x0) * fx + (b.y - y0) * fy > fwd * 0.3 * speed * dt) b.noRet = 1.2; // backed into a wall/crate: stop trying to retreat and fight from here
+      if (strafeK && (b.x - x0) * sx + (b.y - y0) * sy < 0.3 * speed * dt) { // strafe blocked: go the other way; blocked again within 0.8 s = boxed in, so walk the path toward you for a second
+        b.sdir = -b.sdir; b.sT = 1.25; if (b.flipT < 0.8) { b.repo = 1; b.pathT = 0; } b.flipT = 0;
+      }
+    }
+    if (sees && b.shotT <= 0 && b.reload <= 0) botFire(g, pd);
   } else {
-    b.spotted = false;
-    botRoute(g, speed, dt, los, pd);
+    if (b.unstick > 0) botUnstick(b, speed, dt); else botRoute(g, speed, dt, los, pd);
   }
   W.settle(b, dt);
   // Cover in the way: shoot it until it breaks (legacy rule, plus the path-through-cover case).
@@ -63,26 +81,53 @@ export function botUpdate(g, dt) {
   b.stepT += moved;
   if (b.stepT > 0.85) { b.stepT = 0; g.emit({ type: 'sound', src: b, kind: 'botStep' }); }
   b.idleT = !sees && moved < 0.2 * speed * dt ? b.idleT + dt : 0;
+  // Watchdog: wanted to move for 0.4 s but barely got anywhere (caught on a corner, pinned): re-path, flip strafe, and step back to the cell centre for a moment.
+  b.wT += dt; b.wWant += b.wantD; b.wMoved += moved; b.wantD = 0;
+  if (b.wT >= 0.4) {
+    if (b.wWant > 0.5 * speed * b.wT && b.wMoved < 0.25 * b.wWant) { b.unstick = 0.4; b.pathT = 0; b.wp = null; b.sdir = -b.sdir; b.sT = 1.25; b.stuckN++; }
+    b.wT = b.wWant = b.wMoved = 0;
+  }
+  // Second watchdog on NET progress over 2 s (catches ping-pong loops the first one can't see): it tried to move the whole time but ended up within 0.4 of where it was.
+  b.nT += dt;
+  if (b.nT >= 0.1) {
+    b.nT = 0; const k = b.nI++ % 20; b.hx[k] = b.x; b.hy[k] = b.y; b.hw[k] = b.want ? 1 : 0;
+    if (b.nI >= 20) {
+      const o = b.nI % 20; let w = 0; for (let j = 0; j < 20; j++) w += b.hw[j];
+      if (w >= 19 && Math.hypot(b.x - b.hx[o], b.y - b.hy[o]) < 0.4) { b.unstick = 0.5; b.repo = 1.5; b.noRet = 0; b.pathT = 0; b.wp = null; b.sdir = -b.sdir; b.sT = 1.25; b.stuckN++; b.nI = 0; }
+    }
+  }
+}
+
+function botUnstick(b, speed, dt) { // walk to the middle of the current cell (always free), then the normal logic re-plans from there
+  const cx = Math.floor(b.x) + 0.5, cy = Math.floor(b.y) + 0.5, dx = cx - b.x, dy = cy - b.y, d = Math.hypot(dx, dy);
+  if (d < 0.04) return;
+  const k = Math.min(1, speed * dt / d); b.x += dx * k; b.y += dy * k; // straight to the centre; no collision test needed inside the bot's own open cell
+  b.want = true; b.wantD += speed * dt;
 }
 
 function botRoute(g, speed, dt, los, pd) {
   const b = g.bot, p = g.player, W = g.world;
   let tx, ty;
-  if (los && W.walkLine(b.x, b.y, p.x, p.y, 0.23, b.z)) { tx = p.x; ty = p.y; b.nextIsCover = false; b.noPath = false; } // clear straight walk
+  if (los && W.walkLine(b.x, b.y, p.x, p.y, BOT_R, b.z)) { tx = p.x; ty = p.y; b.nextIsCover = false; b.noPath = false; } // clear straight walk
   else {
     if (b.pathT <= 0 || !b.wp || (Math.floor(b.x) === Math.floor(b.wp[0]) && Math.floor(b.y) === Math.floor(b.wp[1]))) {
-      const r = W.path(b.x, b.y, p.x, p.y);
+      const r = W.path(b.x, b.y, p.x, p.y, BOT_R);
       b.pathT = 0.2; b.noPath = !r;
       if (r) { b.wp = r.first; b.nextIsCover = !!r.nextIsCover; if (r.len === 0) b.wp = [p.x, p.y]; } else b.wp = null;
     }
     if (!b.wp) return;
     [tx, ty] = b.wp;
   }
-  const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
+  let dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
   if (d < 0.25) return;
   b.yaw = Math.atan2(dy, dx);
   if (b.nextIsCover && d < 1.0) return; // wait for the cover to break
-  W.step(b, (dx / d) * speed * dt, (dy / d) * speed * dt, 0.23);
+  if (!W.walkLine(b.x, b.y, tx, ty, BOT_R, b.z)) { // would clip a pillar corner: first slide to the middle of this cell, then go (cell centres are always corner-safe)
+    const cx = Math.floor(b.x) + 0.5, cy = Math.floor(b.y) + 0.5;
+    if (Math.hypot(cx - b.x, cy - b.y) > 0.06) { dx = cx - b.x; dy = cy - b.y; d = Math.hypot(dx, dy); }
+  }
+  W.step(b, (dx / d) * speed * dt, (dy / d) * speed * dt, BOT_R);
+  b.want = true; b.wantD += speed * dt;
 }
 
 function botReload(g, b, what) {

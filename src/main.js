@@ -7,18 +7,19 @@ import { showMenu, showMaps, showPick, showPause, showReport, hideOverlay, setPr
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS } from './logic/weapons.js';
 import { initAudio, playEvent } from './audio.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { loadSettings, saveSettings, GFX_IDS } from './settings.js';
 
 const canvas = document.querySelector('#view'), S = loadSettings();
+if (import.meta.env.DEV) { const q = new URLSearchParams(location.search).get('gfx'); if (GFX_IDS.includes(q)) S.gfx = q; } // dev: ?gfx=low for benchmarks (not saved)
 const mapDef = MAPS[S.lastMap] || MAP_LIST[0];
 const game = new Game({ mapDef, difficulty: S.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
-const renderer = new Renderer(canvas); renderer.setMap(game.world, mapDef.theme);
+const renderer = new Renderer(canvas, S.gfx); renderer.setMap(game.world, mapDef.theme);
 const hud = new Hud(document.querySelector('#hud'));
 let state = 'menu', last = 0, cancelPick = null; // menu | pick | playing | paused | report
 const keys = {}, mouse = { fire: false, ads: false };
 
 function requestLock() { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
-function toMenu() { cancelPick?.(); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }) }); }
+function toMenu() { cancelPick?.(); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }) }); }
 function startMatch(map = game.mapDef) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
   if (map.id !== game.mapDef.id) { game.loadMap(map, S.difficulty); renderer.setMap(game.world, map.theme); } else game.newMatch(S.difficulty);
@@ -80,10 +81,13 @@ function drain() {
   }
   game.events.length = 0;
 }
+const STEP = 1 / 50; // longest logic step: a slow frame is split in equal steps so collision/steering behave the same at any frame rate
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
   if (state === 'playing') {
-    readInput(dt); game.update(dt); drain();
+    readInput(dt);
+    const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)); for (let i = 0; i < n; i++) game.update(dt / n);
+    drain();
     if (game.phase === 'pick') enterPick(); else if (game.phase === 'matchEnd') endMatch();
   } else if (state === 'menu') game.player.yaw += dt * 0.08; // slow idle pan behind the menu
   renderer.vm.root.parent.visible = state === 'playing' || state === 'paused';
@@ -117,6 +121,7 @@ if (import.meta.env.DEV) {
     },
     pause, toMenu,
   };
+  if (location.hash.startsWith('#bench=')) import('./dev/bench.js').then(m => m.runBench(window.__bl, location.hash.slice(7).split('&')[0]));
   // http://localhost:5179/#play&gun=sniper&map=docks&near&ads&fire jumps straight into a round (handy for screenshots)
   if (location.hash.startsWith('#play')) {
     const q = Object.fromEntries(location.hash.slice(1).split('&').map(kv => kv.split('=')));

@@ -1,8 +1,10 @@
 // Builds the 3D scene for a World + theme, and keeps cover blocks in sync with their hit points.
 import * as THREE from 'three';
-import { panelTex, floorTex, stripeTex, crateTex, containerTex, sandTex, ventTex, glassTex, gradientTex } from './textures.js';
+import { canvasTex, panelTex, floorTex, stripeTex, crateTex, containerTex, sandTex, ventTex, glassTex, gradientTex } from './textures.js';
 import { buildDecor } from './decor.js';
 
+const lampShade = new THREE.ConeGeometry(0.28, 0.2, 10), lampBulb = new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10), lampShadeM = new THREE.MeshStandardMaterial({ color: 0x1b1f24, flatShading: true, roughness: 0.85, metalness: 0.05 });
+let glow = null; const glowTex = () => glow ||= canvasTex(64, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
 const mat = (o) => new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0.05, ...o });
 
 // A cell as a column: top surface follows the 4 corner heights (ramps slope), sides drop to y=-0.3.
@@ -66,16 +68,24 @@ export function buildMap(world, theme) {
       }
     }
   }
-  for (const l of T.lamps || []) { // lamp fixtures (the light itself is added by themeScene)
+  for (const l of T.lamps || []) { // lamp fixtures + fake glow (no real PointLight: they made every material slower, see themeScene)
     const fx = new THREE.Group(); fx.position.set(l.x, l.z, l.y);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.2, 10), mat({ color: 0x1b1f24 })); shade.position.y = 0.1; fx.add(shade);
-    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10), new THREE.MeshBasicMaterial({ color: l.color })); bulb.position.y = -0.02; fx.add(bulb); group.add(fx);
+    const shade = new THREE.Mesh(lampShade, lampShadeM); shade.position.y = 0.1; fx.add(shade);
+    const bulb = new THREE.Mesh(lampBulb, new THREE.MeshBasicMaterial({ color: l.color })); bulb.position.y = -0.02; fx.add(bulb);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: l.color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, fog: false })); halo.scale.setScalar(1.8); halo.position.y = -0.1; fx.add(halo);
+    group.add(fx);
+    const r = Math.min(5, (l.distance || 12) * 0.4), pool = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ map: glowTex(), color: l.color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: Math.min(0.5, 0.08 + l.intensity * 0.02), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(l.x, world.floorAt(l.x, l.y) + 0.03, l.y); pool.renderOrder = 1; group.add(pool); // light pool on the floor below
   }
   const decor = buildDecor(T.decor, world, T); group.add(decor.group);
   // Cover blocks
   const covers = new Map(), cg = new THREE.Group(); group.add(cg);
-  const baseCrate = mat({ map: T.coverStyle === 'sand' ? sandTex(T.crate, T.crateBand) : T.coverStyle === 'vent' ? ventTex(T.crate, T.crateBand) : crateTex(T.crate, T.crateBand) }), crateM = () => baseCrate.clone(), crackM = new THREE.MeshBasicMaterial({ color: 0x1a1410 });
-  const debris = [];
+  const baseCrate = mat({ map: T.coverStyle === 'sand' ? sandTex(T.crate, T.crateBand) : T.coverStyle === 'vent' ? ventTex(T.crate, T.crateBand) : crateTex(T.crate, T.crateBand) });
+  const TINTS = 7, tints = Array.from({ length: TINTS }, (_, k) => { const m = baseCrate.clone(); m.color.setScalar(0.45 + 0.55 * k / (TINTS - 1)); return m; }); // damage tint: 7 shared materials, not one per crate
+  const crackM = new THREE.MeshBasicMaterial({ color: 0x1a1410 }), crackGeo = new THREE.BoxGeometry(1, 0.04, 0.02), crateGeo = new Map();
+  const chunkGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25), chunkM = mat({ color: T.crate });
+  const debris = [], freeDebris = [];
+  for (let k = 0; k < 54; k++) { const m = new THREE.Mesh(chunkGeo, chunkM); m.visible = false; group.add(m); freeDebris.push({ m, v: new THREE.Vector3(), life: 0 }); } // pooled: 6 breaks' worth
   function setCover(i) {
     const x = i % W, y = (i / W) | 0, kind = world.legend[world.ch[i]].kind, have = covers.get(i);
     if (kind !== 'cover') {
@@ -84,30 +94,31 @@ export function buildMap(world, theme) {
     }
     let c = have;
     if (!c) {
-      const h = world.solid[i], mesh = new THREE.Mesh(new THREE.BoxGeometry(0.94, h, 0.94), crateM());
+      const h = world.solid[i]; let geo = crateGeo.get(h); if (!geo) crateGeo.set(h, geo = new THREE.BoxGeometry(0.94, h, 0.94));
+      const mesh = new THREE.Mesh(geo, tints[TINTS - 1]);
       mesh.position.set(x + 0.5, world.base[i] + h / 2, y + 0.5); mesh.castShadow = mesh.receiveShadow = true; cg.add(mesh);
       c = { mesh, cracks: 0, maxHp: world.hp[i], jitter: 0 }; covers.set(i, c);
     }
     c.maxHp = Math.max(c.maxHp, world.hp[i]);
     const frac = Math.max(0.05, world.hp[i] / c.maxHp), want = Math.floor((1 - frac) * 6);
-    c.mesh.material.color.setScalar(0.45 + 0.55 * frac);
-    while (c.cracks < want) { // visible damage: dark splinter slabs stuck to the faces
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.05 + Math.random() * 0.25, 0.04, 0.02), crackM), face = c.cracks % 4, a = face * Math.PI / 2;
-      s.position.set(Math.sin(a) * 0.48, (Math.random() - 0.5) * world.solid[i] * 0.8, Math.cos(a) * 0.48); s.rotation.set(0, a, Math.random() * 3); c.mesh.add(s); c.cracks++;
+    c.mesh.material = tints[Math.round(frac * (TINTS - 1))];
+    while (c.cracks < want) { // visible damage: dark splinter slabs stuck just proud of the faces (0.485 vs the face at 0.47: not coplanar)
+      const s = new THREE.Mesh(crackGeo, crackM), face = c.cracks % 4, a = face * Math.PI / 2;
+      s.scale.x = 0.05 + Math.random() * 0.25; s.position.set(Math.sin(a) * 0.485, (Math.random() - 0.5) * world.solid[i] * 0.8, Math.cos(a) * 0.485); s.rotation.set(0, a, Math.random() * 3); c.mesh.add(s); c.cracks++;
     }
   }
-  function breakAt(i) { // chunks fly off
+  function breakAt(i) { // chunks fly off (from the pool)
     const c = covers.get(i); if (!c) return;
     const { x, y, z } = c.mesh.position; setCover(i);
     for (let k = 0; k < 9; k++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), mat({ color: T.crate }));
-      m.position.set(x + (Math.random() - 0.5) * 0.6, z + (Math.random() - 0.5) * 1.2, y + (Math.random() - 0.5) * 0.6);
-      m.castShadow = true; group.add(m); debris.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4), life: 1.1 });
+      const d = freeDebris.pop(); if (!d) break;
+      d.m.position.set(x + (Math.random() - 0.5) * 0.6, z + (Math.random() - 0.5) * 1.2, y + (Math.random() - 0.5) * 0.6); d.m.visible = true;
+      d.v.set((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4); d.life = 1.1; debris.push(d);
     }
   }
   const api = {
-    group, covers,
-    rebuildCover() { for (const [i, c] of covers) { cg.remove(c.mesh); } covers.clear(); for (let i = 0; i < W * H; i++) setCover(i); },
+    group, covers, setCover, debris, freeDebris,
+    rebuildCover() { for (const c of covers.values()) cg.remove(c.mesh); covers.clear(); for (const d of debris) { d.m.visible = false; freeDebris.push(d); } debris.length = 0; for (let i = 0; i < W * H; i++) setCover(i); },
     coverChanged(i, broke) { if (broke) breakAt(i); else { setCover(i); const c = covers.get(i); if (c) c.jitter = 0.12; } },
     updateDebris(dt) {
       decor.update(dt);
@@ -115,7 +126,7 @@ export function buildMap(world, theme) {
       for (let k = debris.length - 1; k >= 0; k--) {
         const d = debris[k]; d.life -= dt; d.v.y -= 12 * dt; d.m.position.addScaledVector(d.v, dt); d.m.rotation.x += dt * 6; d.m.rotation.y += dt * 5;
         if (d.m.position.y < 0.12) { d.m.position.y = 0.12; d.v.multiplyScalar(0.3); }
-        if (d.life <= 0) { group.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); debris.splice(k, 1); }
+        if (d.life <= 0) { d.m.visible = false; freeDebris.push(d); debris[k] = debris[debris.length - 1]; debris.pop(); }
       }
     },
   };
@@ -124,15 +135,14 @@ export function buildMap(world, theme) {
 }
 
 // Sky, fog and lights for a theme. Returns the lights (so the caller can remove them later). `far` stretches the fog (map previews).
-export function themeScene(scene, world, T, far = 1) {
+export function themeScene(scene, world, T, far = 1, shadowSize = 2048) { // shadowSize 0 = no shadows. Real point lights are NOT used: every light multiplies the cost of every lit pixel (lamps are fake glows in buildMap).
   scene.background = T.skyGrad ? gradientTex(...T.skyGrad) : new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.fog[0], T.fog[1] * far, T.fog[2] * far);
   const W = world.W, H = world.H, hemi = new THREE.HemisphereLight(T.ambient[0], T.ambient[1], T.ambient[2]);
   const key = new THREE.DirectionalLight(T.key.color, T.key.intensity), c = new THREE.Vector3(W / 2, 0, H / 2), d = new THREE.Vector3(...T.key.dir).normalize();
-  key.position.copy(c).addScaledVector(d, 30); key.target.position.copy(c); key.castShadow = true;
+  key.position.copy(c).addScaledVector(d, 30); key.target.position.copy(c); key.castShadow = shadowSize > 0;
   const s = Math.max(W, H) * 0.75; Object.assign(key.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 70 }); key.shadow.camera.updateProjectionMatrix();
-  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3;
+  if (shadowSize) key.shadow.mapSize.set(shadowSize, shadowSize); key.shadow.bias = -0.0005; key.shadow.normalBias = shadowSize > 1024 ? 0.04 : 0.07; key.shadow.radius = 3;
   const lights = [hemi, key, key.target];
-  for (const l of T.lamps || []) { const p = new THREE.PointLight(l.color, l.intensity, l.distance || 12); p.position.set(l.x, l.z, l.y); lights.push(p); }
   lights.forEach(l => scene.add(l));
   return lights;
 }

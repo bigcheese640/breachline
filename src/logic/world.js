@@ -1,6 +1,6 @@
 // Grid world: floor heights, solid heights, ramps, collision, 3D ray march, BFS. No three.js, no DOM.
 // Map format is documented in docs/build-notes.md.
-export const STEP_UP = 0.35, EYE = 1.6, MAX_DROP = 1.25;
+export const STEP_UP = 0.35, EYE = 1.6, MAX_DROP = 1.25, PLAYER_R = 0.19, BOT_R = 0.3; // BOT_R matches the bot's hit radius and its model's width (see botmodel.js)
 const DEF_LEGEND = {
   '#': { kind: 'wall', solid: 3 },
   '.': { kind: 'floor', solid: 0 },
@@ -38,6 +38,7 @@ export class World {
       const hi = this.inb(ex + dx, ey + dy) ? this.base[(ey + dy) * this.W + ex + dx] : 0;
       this.ramp[i] = { dx, dy, lo, hi, len: Math.abs(ex - sx) + Math.abs(ey - sy) + 1, lx: sx + (dx < 0 ? 1 : 0), ly: sy + (dy < 0 ? 1 : 0) };
     }
+    this.ver = 0; // bumped whenever a cell changes (the minimap redraws on it)
     this.reset();
   }
   inb(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
@@ -46,7 +47,7 @@ export class World {
   }
   setChar(i, c) {
     const l = this.legend[c] || DEF_LEGEND['#'];
-    this.ch[i] = c; this.solid[i] = l.solid; this.hp[i] = l.hp || 0;
+    this.ch[i] = c; this.solid[i] = l.solid; this.hp[i] = l.hp || 0; this.ver++;
   }
   floorCell(i, x, y) { // floor height of cell i evaluated at (x,y); continuous across cell edges
     const r = this.ramp[i];
@@ -73,14 +74,17 @@ export class World {
     if (!this.blocked(e.x + dx, e.y, r, e.z)) e.x += dx;
     if (!this.blocked(e.x, e.y + dy, r, e.z)) e.y += dy;
   }
-  settle(e, dt) { // walk up ramps instantly, fall down at a fixed speed (but never below what the body's corners overlap, or it would be stuck inside a ramp)
-    const f = this.floorAt(e.x, e.y);
-    let low = f;
+  lowestZ(x, y) { // lowest height a body at (x,y) can rest at: its own floor, but never below what its corners overlap (or it would be inside a ramp)
+    let low = this.floorAt(x, y);
     for (let k = 0; k < 4; k++) {
-      const cx = e.x + (k & 1 ? 0.19 : -0.19), cy = e.y + (k & 2 ? 0.19 : -0.19);
+      const cx = x + (k & 1 ? 0.19 : -0.19), cy = y + (k & 2 ? 0.19 : -0.19);
       if (this.inb(Math.floor(cx), Math.floor(cy))) low = Math.max(low, this.floorAt(cx, cy) - STEP_UP * 0.9);
     }
-    e.z = f >= e.z ? f : Math.max(low, e.z - 8 * dt);
+    return low;
+  }
+  settle(e, dt) { // walk up ramps instantly, fall down at a fixed speed (but never below lowestZ)
+    const f = this.floorAt(e.x, e.y);
+    e.z = f >= e.z ? f : Math.max(this.lowestZ(e.x, e.y), e.z - 8 * dt);
   }
   // 3D ray march in 0.05 steps against floor + solid heights. kind: 'solid' | 'floor' | 'wall'(edge of map) | null (clear)
   march(ox, oy, oz, dx, dy, dz, max) {
@@ -101,7 +105,7 @@ export class World {
     const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.15);
     for (let k = 1; k <= n; k++) {
       const t = k / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
-      if (this.blocked(x, y, r, this.floorAt(ax + (bx - ax) * (k - 1) / n, ay + (by - ay) * (k - 1) / n))) return false;
+      if (this.blocked(x, y, r, this.lowestZ(ax + (bx - ax) * (k - 1) / n, ay + (by - ay) * (k - 1) / n))) return false; // z the body would really have there (a side entry onto a descending ramp keeps it high)
     }
     return true;
   }
@@ -115,27 +119,27 @@ export class World {
     const i = iy * this.W + ix; this.setChar(i, 'b'); this.hp[i] = hp;
   }
   // Can you walk from cell a to adjacent cell b? Compares both floors at the shared edge; drops up to MAX_DROP are fine.
-  edgeOk(ax, ay, bx, by, coverOk) {
+  edgeOk(ax, ay, bx, by, coverOk, r = PLAYER_R) {
     if (!this.inb(bx, by)) return false;
     const j = by * this.W + bx;
     if (this.solid[j] > 0 && !(coverOk && this.isCover(bx, by))) return false;
     const ex = (ax + bx) / 2 + 0.5, ey = (ay + by) / 2 + 0.5, i = ay * this.W + ax;
-    // Check both ends of the shared edge, inset by the body radius: a ramp entered from its side is steeper there than at the middle.
-    for (const o of [0.23, 0.77]) {
+    // Check where the two sides of a body centred on the edge would stand (centre +- radius): a ramp entered from its side is higher under the uphill side.
+    for (const o of [0.5 - r, 0.5 + r]) {
       const x = ax === bx ? ax + o : ex, y = ay === by ? ay + o : ey, fa = this.floorCell(i, x, y), fb = this.floorCell(j, x, y);
       if (fb - fa > STEP_UP || fa - fb > MAX_DROP) return false;
     }
     return true;
   }
   // BFS. Returns { first: [cx,cy] centre of the first cell to walk to, len } or null. Tries open cells first, then through cover.
-  path(sx, sy, tx, ty) {
+  path(sx, sy, tx, ty, rad = PLAYER_R) { // rad = body radius of whoever walks it (the bot passes BOT_R)
     for (const coverOk of [false, true]) {
-      const r = this._bfs(Math.floor(sx), Math.floor(sy), Math.floor(tx), Math.floor(ty), coverOk);
+      const r = this._bfs(Math.floor(sx), Math.floor(sy), Math.floor(tx), Math.floor(ty), coverOk, rad);
       if (r) return { ...r, viaCover: coverOk };
     }
     return null;
   }
-  _bfs(x0, y0, x1, y1, coverOk) {
+  _bfs(x0, y0, x1, y1, coverOk, rad = PLAYER_R) {
     if (x0 === x1 && y0 === y1) return { first: [x1 + 0.5, y1 + 0.5], len: 0 };
     const W = this.W, prev = new Int32Array(W * this.H).fill(-1), q = [y0 * W + x0];
     prev[q[0]] = q[0];
@@ -143,7 +147,7 @@ export class World {
       const c = q[h], cx = c % W, cy = (c / W) | 0;
       for (const [ox, oy] of N4) {
         const nx = cx + ox, ny = cy + oy;
-        if (!this.edgeOk(cx, cy, nx, ny, coverOk)) continue;
+        if (!this.edgeOk(cx, cy, nx, ny, coverOk, rad)) continue;
         const j = ny * W + nx;
         if (prev[j] >= 0) continue;
         prev[j] = c; q.push(j);

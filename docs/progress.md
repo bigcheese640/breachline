@@ -10,3 +10,4 @@
 - 2026-12-21 v4 stage B: map gallery + weapon gallery sliders, 4 new maps (Night Docks, Snow Outpost, Rooftops, Underground Lab), real ADS sights + sniper scope, player/bot body collision, bot swaps to pistol, negative floors (trenches), `npm test` runs every map x difficulty (200 matches per cell, ~16 s). See `docs/build-notes.md`.
 - v4 checked by main session: `npm test` passes (all maps inside win-rate bands), build 615 KB single file, Chrome: map gallery → gun gallery → live round on Rooftops, pause, match report, no console errors.
 - Next: hand playtest with a real mouse (feel, balance, sounds), then fix what comes up.
+- Performance + bot fixes done (see build-notes). Win-rate table retuned; bot never stuck > 2.5 s in sim.

@@ -57,3 +57,29 @@ Bot fire rate = `shotDelay x weapon.botDelay`; hit chance = aim x range factor x
 - Sniper ADS hides the view-model (scope overlay in `hud.js`); the other four have real sight lines (`ADS` table + sight parts in `viewmodel.js`). The SMG red-dot frame is chunky.
 - Snow trench: only one sandbag per trench (more made the sim too hard). Falling snow is 800 points, no collision.
 - Sound is the legacy beep set plus per-gun variants. LAN mode not ported (as planned).
+
+## Performance + bot fixes (playtest: stutters, flicker, bot stuck on crates)
+Root causes found (measured with `#bench=<map>` on the old build: 48-71 fps, worst frames 0.4-1.1 s):
+- **Stutters**: shaders compiled on first use (first bot muzzle flash / PointLight, first spark, first gun swap, first debris) = 100-500 ms frames mid-round; new Mesh+Material per tracer/spark/debris/crack; every material shaded with 3-5 PointLights; 2048 PCF shadow map redrawn every frame (bot + all decor casting); pixel ratio 2; HUD rewrote ~25 DOM nodes and the minimap every frame.
+- **Flicker/shaking**: the bot's heading flipped every frame between waypoints / strafe; camera height followed `settle()` exactly (jumps at ramp sides and drops); bob and gun bob snapped on/off when you start/stop moving; crack slabs sat exactly on the crate face (z-fight); the bot's real shadow swam on the shadow map.
+- **Bot stuck**: model was wider than its 0.23 radius; the sees-you branch walked straight at/away from you and strafed into crates; LOS flickering around corners made it dither between "fight" and "route"; BFS and the body disagreed on ramp side entries (radius 0.19 edge check, 0.23/0.3 body), so it stood at a ramp side for ever; `walkLine` guessed the body height wrong on a descending ramp; nothing noticed it was stuck.
+
+What changed:
+- `fx.js`: pooled tracers/sparks (48/192), shared materials per colour, fade by scaling. `mapbuild.js`: 7 shared crate tint materials, shared geometries, 54 pooled debris chunks, crack slabs offset 0.485, lamps are glow sprites + floor light pools (no PointLights; no light is ever added/removed). Bot muzzle light and gun-flash light removed. Decor no longer casts shadows.
+- `renderer.js`: graphics presets (`GFX`: high = ratio 1.5 / 2048 shadows / AA, medium = 1.25 / 1024 / no AA, low = 1 / no shadows / no AA), static shadow map (`shadowMap.autoUpdate=false`, redrawn only when cover breaks / new round / deploy), bot blob shadow, `prewarm()` renders everything once (bot, flash, pools, every gun) when a map loads so no shader compiles mid-round, smoothed camera height / bob / bot yaw, no per-shot allocations. Map switch disposes old materials + textures.
+- `main.js`: logic runs in equal steps of at most 1/50 s (a slow frame no longer makes bigger collision steps). Graphics select on the main menu (saved in settings, page reloads because antialias is fixed at context creation). Default: Medium on screens with devicePixelRatio > 1.5 (Retina), High otherwise. Dev: `?gfx=low#bench=docks`.
+- `hud.js`: DOM writes only when a value changed; minimap static layer cached (redrawn when `world.ver` changes); arc canvas cleared only after it drew.
+- Bot (`bot.js`, `world.js`, `game.js`, `botmodel.js`): `BOT_R` 0.3 (= hit radius) used everywhere (`PLAYER_R` 0.19); model narrowed + gun shortened to fit; sees-you branch uses `walkLine` and falls back to the BFS waypoint when blocked, flips strafe when blocked, stops retreating when backed against something, walks the path for 1 s when boxed in; keeps fighting 0.5 s after losing LOS (no dithering); route re-centres on the cell before a segment that would clip a corner; `path/_bfs/edgeOk` take the body radius (the bot's ramp side entries are now judged with its real width); `walkLine` uses `lowestZ` (same rule as `settle`); two watchdogs (0.4 s low movement, 2 s low net progress) re-path, flip strafe and step to the cell centre.
+- Retuned for the stronger bot: standard `aim .91 / shotDelay .15`, veteran `.95 / .135 / speed 2.8`, elite `.97 / .105`.
+- Test: `npm test` now asserts the bot is never stuck (tried to move on every tick of 2 s with < 0.3 net progress, in any state; it must recover within 0.5 s) and checks routes with the bot's radius. `STUCKDBG=1` prints the last 2 s of the first stuck spell. Pure strafing at the preferred range (fwd = 0) is not counted as "trying to move" (it is an intended standoff); blocked strafes are handled by the flip/watchdog code instead.
+- Benchmark: `http://localhost:5173/#bench=docks` (dev only, `src/dev/bench.js`) plays 20 s (bot fight, cover breaking, ADS, strafing) and leaves `window.__benchResult` (fps, p99, max, CPU time per frame, draw calls). Headless Chrome numbers below used `--use-angle=metal --disable-frame-rate-limit --disable-gpu-vsync`, 1280x720 at devicePixelRatio 2.
+
+Numbers (fps / p99 frame ms / worst frame after the first 60 frames ms): old build vs new High vs new Medium
+| map | old | High | Medium |
+|---|---|---|---|
+| Industrial | 71 / 39 / 559 | 142 / 29 / 79 | 223 / 16 / 26 |
+| Night Docks | 49 / 88 / 105 | 131 / 26 / 72 | 215 / 22 / 540* |
+| Underground Lab | 50 / 121 / 1149 | 128 / 26 / 79 | 293 / 12 / 31 |
+| Snow Outpost | 62 / 58 / 74 | 109 / 31 / 123 | 310 / 10 / 21 |
+| Rooftops | 48 / 195 / 685 | 111 / 56 / 230 | 294 / 11 / 29 |
+*one-off; 3 re-runs of Docks/Medium gave 322 / 51 / 101 ms worst. Spikes of 100-500 ms still appear now and then in headless Chrome (also on Low), and they are not in `renderer.frame` CPU time, so they look like GPU/headless noise, not game code. Not confirmed on a real window.

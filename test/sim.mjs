@@ -3,7 +3,7 @@ import { Game } from '../src/logic/game.js';
 import { MAP_LIST } from '../src/logic/maps/index.js';
 import { DIFF_IDS } from '../src/logic/bot.js';
 import { MAIN_GUNS } from '../src/logic/weapons.js';
-import { EYE, World } from '../src/logic/world.js';
+import { EYE, World, PLAYER_R, BOT_R } from '../src/logic/world.js';
 import { mulberry32 } from '../src/logic/rng.js';
 
 const N = +process.argv[2] || 200, DT = 1 / 30, fails = [];
@@ -55,13 +55,25 @@ function brain(g, B, r) { // fills and returns the input for this tick
 
 function playMatch(def, diff, seed, stat) {
   const g = new Game({ mapDef: def, difficulty: diff, seed }), r = mulberry32(seed * 7919 + 13);
-  let B = newBrain(r), guard = 0, maxIdle = 0, pickGun = null;
+  let B = newBrain(r), guard = 0, maxIdle = 0, pickGun = null, hist = [], stuck = 0, stuckN = 0, stuckAt = '', run = 0, over = 0, maxRun = 0;
+  const HN = Math.round(2 / DT); // 2 s of history
   while (g.phase !== 'matchEnd') {
     if (++guard > 30 * 60 * 12) throw new Error('match never ended');
-    if (g.phase === 'pick') { pickGun = process.env.GUN || MAIN_GUNS[Math.floor(r() * MAIN_GUNS.length)]; g.pick(pickGun); B = newBrain(r); g.events.length = 0; continue; }
+    if (g.phase === 'pick') { pickGun = process.env.GUN || MAIN_GUNS[Math.floor(r() * MAIN_GUNS.length)]; g.pick(pickGun); B = newBrain(r); hist = []; g.events.length = 0; continue; }
     const live = g.phase === 'live';
     g.update(DT, live ? brain(g, B, r) : g.input);
-    if (live && g.phase === 'live') maxIdle = Math.max(maxIdle, g.bot.idleT);
+    if (live && g.phase === 'live') {
+      maxIdle = Math.max(maxIdle, g.bot.idleT);
+      // Stuck check, in every state: the bot tried to move on every tick of the last 2 s but its net progress is under 0.3 units.
+      // That condition holding at all means "stuck for 2 s"; the bot must recover within 0.5 s of that (so a stuck spell never lasts past 2.5 s).
+      hist.push([g.bot.x, g.bot.y, g.bot.want, g.player.x, g.player.y, g.bot.sees, g.bot.repo, g.bot.sdir, g.bot.unstick, g.bot.straight]); if (hist.length > HN + 1) hist.shift();
+      if (hist.length > HN && hist.every(h => h[2]) && Math.hypot(g.bot.x - hist[0][0], g.bot.y - hist[0][1]) < 0.3) {
+        stuck++; run++; maxRun = Math.max(maxRun, run);
+        if (!stuckAt) stuckAt = `bot at ${g.bot.x.toFixed(1)},${g.bot.y.toFixed(1)} t=${g.time.toFixed(1)} sees=${g.bot.sees} you at ${g.player.x.toFixed(1)},${g.player.y.toFixed(1)} straight=${g.bot.straight}`;
+        if (process.env.STUCKDBG && run === 1) console.log(`${def.name}/${diff} stuck, last 2 s:\n` + hist.filter((_, k) => k % 6 === 0).map(h => `  bot ${h[0].toFixed(2)},${h[1].toFixed(2)} you ${h[3].toFixed(2)},${h[4].toFixed(2)} sees=${h[5]} repo=${h[6].toFixed(1)} sdir=${h[7]} unstick=${h[8].toFixed(1)} straight=${h[9]}`).join('\n'));
+      } else run = 0;
+      stuckN = Math.max(stuckN, g.bot.stuckN);
+    }
     for (const e of g.events) if (e.type === 'roundEnd') {
       if (process.env.LOG) console.log(`${pickGun} vs ${g.bot.wid} ${e.won ? 'WIN ' : 'LOSS'} t=${g.time.toFixed(1)} php=${g.player.hp.toFixed(0)} bhp=${g.bot.hp.toFixed(0)} shots=${g.stats.shots} hits=${g.stats.hits} dealt=${g.stats.dealt.toFixed(0)} taken=${g.stats.taken.toFixed(0)} pos=${g.player.x.toFixed(1)},${g.player.y.toFixed(1)} bot=${g.bot.x.toFixed(1)},${g.bot.y.toFixed(1)}`);
       const a = stat.gun[pickGun] ||= { w: 0, n: 0 }; a.n++; a.w += e.won;
@@ -70,7 +82,7 @@ function playMatch(def, diff, seed, stat) {
     }
     g.events.length = 0;
   }
-  return { won: g.wins >= 3, maxIdle, acc: g.stats.hits / Math.max(1, g.stats.shots), head: g.stats.headshots };
+  return { won: g.wins >= 3, maxIdle, stuck, stuckAt, stuckN, stuckSecs: maxRun ? 2 + maxRun * DT : 0, acc: g.stats.hits / Math.max(1, g.stats.shots), head: g.stats.headshots };
 }
 
 // Height code: platform + ramp must actually work (industrial only has them).
@@ -91,8 +103,8 @@ function playMatch(def, diff, seed, stat) {
   Object.assign(g.player, { x: 9.5, y: 9.5 }); Object.assign(g.bot, { x: 9.6, y: 9.5 });
   for (let i = 0; i < 5; i++) g.separate();
   const d = Math.hypot(g.bot.x - g.player.x, g.bot.y - g.player.y);
-  console.log(`body collision: overlapping bodies pushed apart to ${d.toFixed(2)} (min 0.46)`);
-  if (d < 0.44) fails.push('player and bot overlap');
+  console.log(`body collision: overlapping bodies pushed apart to ${d.toFixed(2)} (min ${(PLAYER_R + BOT_R).toFixed(2)})`);
+  if (d < PLAYER_R + BOT_R - 0.02) fails.push('player and bot overlap');
   const g2 = new Game({ mapDef: MAP_LIST[0], difficulty: 'standard', seed: 6 }); g2.pick('rifle');
   Object.assign(g2.player, { x: 9.5, y: 9.5 }); Object.assign(g2.bot, { x: 12.5, y: 9.5, mag: 1, cur: 'main' }); g2.bot.shotT = 0; g2.bot.hp = 100;
   for (let i = 0; i < 30 && g2.bot.cur === 'main'; i++) g2.update(DT, g2.input);
@@ -105,12 +117,12 @@ const summary = [], gunSum = {}, t00 = Date.now();
 for (const def of MAP_LIST.filter(m => !process.env.MAPS || process.env.MAPS.split(',').includes(m.id))) { // MAPS=snow,roof to run a subset
   const W = new World(def), [s0, s1] = def.spawns, c = s => [Math.floor(s.x), Math.floor(s.y)];
   // Structure: both spawns reach each other; three routes (waypoints on the centre column) are walkable from both spawns and not absurdly long.
-  const open = W._bfs(...c(s0), ...c(s1), false), back = W._bfs(...c(s1), ...c(s0), false);
+  const open = W._bfs(...c(s0), ...c(s1), false, BOT_R), back = W._bfs(...c(s1), ...c(s0), false, BOT_R);
   if (!open || !back) fails.push(`${def.name}: spawns cannot reach each other`);
   if (!def.routes || def.routes.length !== 3) fails.push(`${def.name}: needs 3 routes`);
   const routeLens = [];
   for (const [x, y] of def.routes || []) {
-    const a = W._bfs(...c(s0), x, y, false), b = W._bfs(x, y, ...c(s1), false), a2 = W._bfs(...c(s1), x, y, false);
+    const a = W._bfs(...c(s0), x, y, false, BOT_R), b = W._bfs(x, y, ...c(s1), false, BOT_R), a2 = W._bfs(...c(s1), x, y, false, BOT_R);
     if (!W.isOpen(x, y) || !a || !b || !a2) { fails.push(`${def.name}: route via (${x},${y}) not walkable`); routeLens.push('NONE'); continue; }
     routeLens.push(a.len + b.len);
     if (a.len + b.len > 2 * (open?.len || 99) + 6) fails.push(`${def.name}: route via (${x},${y}) is ${a.len + b.len} cells vs ${open.len} shortest`);
@@ -121,12 +133,14 @@ for (const def of MAP_LIST.filter(m => !process.env.MAPS || process.env.MAPS.spl
   const verbose = [];
   for (const diff of DIFF_IDS) {
     const stat = { gun: {}, botGun: {}, rounds: { w: 0, n: 0 } };
-    let wins = 0, idle = 0, acc = 0, head = 0, played = 0;
+    let wins = 0, idle = 0, acc = 0, head = 0, played = 0, stuck = 0, stuckAt = '', unstuck = 0, stuckMax = 0;
     for (let i = 0; i < N; i++) {
-      try { const m = playMatch(def, diff, 1000 + i * 31 + DIFF_IDS.indexOf(diff), stat); wins += m.won; idle = Math.max(idle, m.maxIdle); acc += m.acc; head += m.head; played++; }
+      try { const m = playMatch(def, diff, 1000 + i * 31 + DIFF_IDS.indexOf(diff), stat); wins += m.won; idle = Math.max(idle, m.maxIdle); stuck += m.stuck; stuckMax = Math.max(stuckMax, m.stuckSecs); stuckAt ||= m.stuckAt; unstuck += m.stuckN; acc += m.acc; head += m.head; played++; }
       catch (e) { fails.push(`${def.name}/${diff}: exception ${e.stack}`); break; }
     }
     if (idle > 5) fails.push(`${def.name}/${diff}: bot idle ${idle.toFixed(1)}s`);
+    if (stuckMax > 2.5) fails.push(`${def.name}/${diff}: bot tried to move but made < 0.3 units of progress for ${stuckMax.toFixed(1)} s (limit 2 s + 0.5 s to recover; first: ${stuckAt})`);
+    row.stuck = (row.stuck || 0) + stuck; row.stuckMax = Math.max(row.stuckMax || 0, stuckMax); row.unstuck = (row.unstuck || 0) + unstuck;
     const pw = played ? 100 * wins / played : 0; row.diffs[diff] = { pw, rw: stat.rounds.n ? 100 * stat.rounds.w / stat.rounds.n : 0, idle, acc: 100 * acc / Math.max(1, played) };
     if (played && (pw < BAND[diff][0] || pw > BAND[diff][1])) fails.push(`${def.name}/${diff}: match win ${pw.toFixed(0)}% outside ${BAND[diff][0]}-${BAND[diff][1]}% (target ${TARGET[diff]})`);
     for (const [k, v] of Object.entries(stat.gun)) { const a = (allGun[k] ||= { w: 0, n: 0 }); a.w += v.w; a.n += v.n; }
@@ -144,6 +158,7 @@ for (const r of summary) console.log(r.name.padEnd(17) + DIFF_IDS.map(d => f(r.d
 console.log('\nROUND WIN % by your gun (all difficulties)');
 console.log('map'.padEnd(17) + MAIN_GUNS.map(g => g.padStart(9)).join(''));
 for (const r of summary) console.log(r.name.padEnd(17) + MAIN_GUNS.map(g => f(r.guns[g], 9)).join(''));
+console.log('\nbot stuck check (no progress < 0.3 units over 2 s while trying to move): ' + summary.map(r => r.name + ' ' + r.stuck + ' ticks, longest ' + r.stuckMax.toFixed(1) + ' s').join(' | ') + '\nwatchdog unstick events (total over all matches): ' + summary.map(r => r.name + ' ' + r.unstuck).join(' | '));
 console.log('\nmax bot idle (s): ' + summary.map(r => r.name + ' ' + Math.max(...DIFF_IDS.map(d => r.diffs[d].idle)).toFixed(1)).join(' | '));
 if (fails.length) { console.log('\nFAILED:\n' + fails.join('\n')); process.exit(1); }
-console.log('\nOK: no exceptions, no bot idle > 5 s, spawns and all 3 routes walkable on every map, win rates inside the bands.');
+console.log('\nOK: no exceptions, no bot idle > 5 s, bot never stuck (no progress over 2 s), spawns and all 3 routes walkable on every map, win rates inside the bands.');
