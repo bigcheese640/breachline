@@ -96,3 +96,8 @@ Numbers (fps / p99 frame ms / worst frame after the first 60 frames ms): old bui
 - Rookie row: aim 0.88, shotDelay 0.22, react 0.5, speed 1.9, sight 24 (a short sight made rookie passive vs rifle and inflated the rifle-vs-shotgun gap on Rooftops).
 - Lab: west glass cell of the glass room is open (`'#......g.'` row), mirrored to all four rooms.
 - Old LAN server: `node legacy/server.cjs` (127.0.0.1:8787; `LAN=1` for the Wi-Fi, `PORT=` to change). Serves `legacy/retro.html`. State fields x,y,a,hp,round (clamped numbers) + ready,alive (booleans); events shot{x,y,a,damage} cover{x,y,hp} round{winner,round}; everything else dropped. 64 KB body cap, 64 events per request, 60 requests/s per IP (429).
+
+## Online play (test it)
+- `npm test` also runs `test/net.mjs` (two `Game`s joined by an in-memory channel through `netsync.js`: round start, movement, hit claims, kill, scores, cover/deploy, garbage/oversized/out-of-range messages, flood limit).
+- Two-tab test: `npx vite --host 127.0.0.1 --port 5193 --strictPort`; tab 1 ONLINE > HOST > pick map, note the code; tab 2 ONLINE > JOIN > code. Uses the public PeerJS broker. Drive from the console: `__bl.keys.KeyW = true`, `__bl.nearBot(5); __bl.mouse.fire = true`, `__bl.net.sync`, `__bl.game`. In dev a hidden tab is stepped by a timer (no animation frames there), so both tabs keep playing. Editing `src/` reloads the pages and drops the match.
+- Messages (JSON strings, max 400 bytes, type in `t`): hello, pick, start, s (state), hit, cover, deploy, died, again, restart, bye.

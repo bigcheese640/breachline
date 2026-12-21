@@ -102,3 +102,7 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .timer i{position:absolute;inset:0 auto 0 0;width:100%;background:#3f5a37;transition:width .1s linear}
 .timer span{position:relative;font:700 11px/22px ui-monospace,monospace;letter-spacing:.1em;color:#fff4d8}
 @media (prefers-reduced-motion:reduce){.gal-track,.gcard{transition:none}}
+
+.bigcode{font:800 64px ui-monospace,monospace;letter-spacing:.25em;color:var(--amber);margin:8px 0 12px;user-select:all}
+input.code{font:800 40px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase;width:5.4em;padding:8px 12px;margin:10px 0;background:#0b1a1f;color:#fff4d8;border:2px solid #2b3c40;text-align:center}
+input.code:focus{outline:2px solid var(--amber)}

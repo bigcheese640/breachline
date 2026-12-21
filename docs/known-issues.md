@@ -14,4 +14,7 @@
 - Shot origin is the eye (`p.z + EYE`), the camera also has a small walking bob and a smoothed height on ramps, so the shot starts up to ~0.03-0.2 off the camera centre (parallel, not angular).
 - The bot's cover shots do a fixed 26 damage whatever gun it holds (but cost a bullet).
 
-- Snow's sandbag/bunker blocks (`B`, solid 2.6) are taller than the player, so Snow feels boxed-in despite its "long sightlines" blurb (seen in the 21 Dec playtest). Not changed yet; lowering them would need a retune.
+- Snow's sandbag/bunker blocks (`B`, solid 2.6) are taller than the player, so Snow feels boxed-in despite its "long sightlines" blurb (seen in the 21 Dec playtest). Not changed yet; lowering them would need a retune.- Online play needs the free public PeerJS broker to be up (only for the introduction; a running match survives it going down). Strict NAT/firewalls (school, work, some mobile data) can fail to connect: no own TURN relay.
+- Online damage is trust-based (the shooter says what it hit, capped at what the gun can do per shot): fine between friends, not cheat-proof. Cover deploys that land on the other player's body are ignored on that side (tiny chance of a cover mismatch).
+- Online: the guest's/host's gun-pick click can't give mouse lock (the round starts when both have picked), so you usually get CLICK TO DEPLOY and the round is already running while it shows. Hidden-tab/backgrounded players stop sending state (rAF pauses).
+- Online not tested: `file://` in Safari/Firefox (only the built file over http://127.0.0.1 in Chrome), two different networks, packet loss.

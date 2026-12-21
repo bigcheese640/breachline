@@ -15,6 +15,7 @@ export class Game {
   constructor({ mapDef, difficulty = 'standard', seed = 1 }) {
     this.mapDef = mapDef; this.world = new World(mapDef); this.difficulty = difficulty; this.rng = mulberry32(seed);
     this.practice = false; // practice mode (set by the menu): endless rounds, the rival does a quarter of the damage
+    this.remote = false; this.slot = 0; // online duel (set by netsync.js): `bot` is the friend's avatar and botUpdate is skipped; slot 0 = host (spawn 0), 1 = guest
     this.events = []; this.time = 0; this.input = newInput();
     this.newMatch();
   }
@@ -29,18 +30,18 @@ export class Game {
     this.makePlayer(MAIN_GUNS[0]);
   }
   makePlayer(mainId) {
-    const s = this.mapDef.spawns[0], mk = id => ({ id, ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve });
+    const s = this.mapDef.spawns[this.slot], mk = id => ({ id, ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve });
     this.player = { x: s.x, y: s.y, z: this.world.floorAt(s.x, s.y), yaw: s.yaw, pitch: 0, hp: 100, plates: 3, guns: { main: mk(mainId), pistol: mk('pistol') },
       cur: 'main', fireT: 0, reloadT: 0, swapT: 0, ads: false, recoil: 0, moving: false, sprint: false, movedNow: false, sprintNow: false, walk: 0, spread: 0 };
   }
   get weapon() { return WEAPONS[this.player.guns[this.player.cur].id]; }
   get gun() { return this.player.guns[this.player.cur]; }
   // Called after the weapon pick (or by the sim): builds the round.
-  pick(mainId) {
+  pick(mainId, friendGun) { // friendGun only online
     if (this.phase !== 'pick') return;
     this.world.reset(); this.makePlayer(mainId);
-    const s = this.mapDef.spawns[1], botGun = MAIN_GUNS[Math.floor(this.rng() * MAIN_GUNS.length)];
-    this.bot = makeBot(s, botGun, this.difficulty, this.rng); this.bot.z = this.world.floorAt(s.x, s.y);
+    const s = this.mapDef.spawns[1 - this.slot], botGun = this.remote ? friendGun : MAIN_GUNS[Math.floor(this.rng() * MAIN_GUNS.length)];
+    this.bot = this.remote ? { x: s.x, y: s.y, z: 0, yaw: s.yaw, hp: 100, wid: botGun, cur: 'main', hit: 0, flash: 0, reveal: 0, inView: false } : makeBot(s, botGun, this.difficulty, this.rng); this.bot.z = this.world.floorAt(s.x, s.y);
     this.phase = 'live'; this.timer = 0; this.lastFire = false;
     this.emit({ type: 'roundStart', round: this.round, botGun });
     this.toast(this.practice ? 'PRACTICE · ROUND ' + this.round : 'ROUND ' + this.round + ' / FIRST TO ' + FIRST_TO);
@@ -71,8 +72,7 @@ export class Game {
     if (this.phase !== 'live') return;
     this.updatePlayer(dt, input);
     if (this.phase !== 'live') return; // the kill shot ended the round: the dead bot doesn't get a last turn
-    botUpdate(this, dt);
-    this.separate();
+    if (!this.remote) { botUpdate(this, dt); this.separate(); }
     if (this.player.hp <= 0) this.finishRound(false);
   }
   // Player and bot are solid to each other (only when standing at about the same height).
@@ -145,7 +145,7 @@ export class Game {
     g.ammo--; st.shots++; p.fireT += w.fireDelay; p.recoil = Math.min(1.5, p.recoil + w.recoil);
     const ox = p.x, oy = p.y, oz = p.z + EYE;
     this.emit({ type: 'shot', id: w.id });
-    let hit = false, head = false, dealt = 0, killed = false;
+    let hit = false, head = false, dealt = 0, killed = false, claim = 0;
     const spread = p.spread;
     for (let k = 0; k < w.pellets; k++) {
       const yaw = p.yaw + (this.rng() - 0.5) * spread, pitch = p.pitch + kick + (this.rng() - 0.5) * spread, cp = Math.cos(pitch);
@@ -154,21 +154,21 @@ export class Game {
       const th = b && b.hp > 0 ? this.rayBot(ox, oy, oz, dx, dy, dz, wall.t, b) : null;
       if (th) {
         const dmg = w.damage * falloff(w, th.t) * (th.head ? w.headMult : 1), d = Math.min(dmg, Math.max(0, b.hp));
-        hit = true; head = head || th.head; dealt += d; b.hp -= dmg; b.hit = 0.15; b.reveal = 1.5;
+        hit = true; head = head || th.head; dealt += d; claim += dmg; b.hp -= dmg; b.hit = 0.15; b.reveal = 1.5;
         this.emit({ type: 'impact', kind: 'bot', x: ox + dx * th.t, y: oy + dy * th.t, z: oz + dz * th.t });
         if (b.hp <= 0) killed = true;
       } else {
         const t = wall.t, pt = { type: 'impact', kind: wall.kind, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, from: [ox, oy, oz] };
         this.emit(pt);
         if (wall.kind === 'solid' && W.isCover(wall.i % W.W, (wall.i / W.W) | 0)) {
-          const broke = W.damageCover(wall.i, w.damage * falloff(w, t));
-          this.emit({ type: 'coverHit', i: wall.i, broke, by: 'player' });
+          const cd = w.damage * falloff(w, t), broke = W.damageCover(wall.i, cd);
+          this.emit({ type: 'coverHit', i: wall.i, broke, by: 'player', dmg: cd });
           if (broke) this.toast('COVER BREACHED');
         }
       }
     }
-    if (hit) { st.hits++; st.dealt += dealt; if (head) st.headshots++; this.emit({ type: 'hit', head, kill: killed }); }
-    if (killed) this.finishRound(true);
+    if (hit) { st.hits++; st.dealt += dealt; if (head) st.headshots++; this.emit({ type: 'hit', head, kill: killed }); if (this.remote) this.emit({ type: 'claim', dmg: claim, head }); } // online: the friend applies the damage to itself (netsync)
+    if (killed && !this.remote) this.finishRound(true); // online: the friend sends `died`
   }
   // Ray vs bot cylinder (feet..1.45 body, 1.45..1.8 head). Returns {t, head} or null.
   rayBot(ox, oy, oz, dx, dy, dz, tmax, b) {
