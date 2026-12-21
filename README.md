@@ -8,6 +8,10 @@ A small browser FPS made with three.js. You play 1v1 duels against a bot (4 diff
 
 ## Play
 
+Play in your browser: https://bigcheese640.github.io/breachline/
+
+Or build it yourself:
+
 ```
 npm install
 npm run build
