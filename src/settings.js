@@ -1,0 +1,16 @@
+import { DIFF_IDS } from './logic/bot.js';
+import { MAIN_GUNS } from './logic/weapons.js';
+const KEY = 'breachline3d';
+// Read from localStorage and validate every field; anything odd falls back to a default.
+export function loadSettings() {
+  let raw = {}; try { raw = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* ignore */ }
+  const record = {};
+  if (raw.record && typeof raw.record === 'object') for (const d of DIFF_IDS) { const r = raw.record[d]; if (r && typeof r === 'object') record[d] = { w: Math.max(0, Math.floor(+r.w) || 0), l: Math.max(0, Math.floor(+r.l) || 0) }; }
+  return {
+    sens: Math.min(2.5, Math.max(0.3, +raw.sens || 1)),
+    difficulty: DIFF_IDS.includes(raw.difficulty) ? raw.difficulty : 'standard',
+    lastGun: MAIN_GUNS.includes(raw.lastGun) ? raw.lastGun : 'rifle',
+    record,
+  };
+}
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, lastGun: s.lastGun, record: s.record })); } catch { /* ignore */ } }
