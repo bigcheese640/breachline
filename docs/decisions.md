@@ -8,6 +8,6 @@
 - 2026-12-21: Rebuild in real 3D (three.js + Vite, single-file build) before adding content, so nothing is built twice. Clean low-poly look, everything made in code.
 - Content for v4: 5 maps (Industrial, Night docks, Snow outpost, Rooftops, Underground lab), guns Rifle/SMG/Shotgun/Sniper + Pistol sidearm, picked before each round. Map and gun choice are scrolling gallery sliders (Alex's request).
 - Bot: 4 levels, Veteran ≈ 50/50, new Elite above it. Tuned with the headless sim.
-- LAN mode not ported to 3D yet; `server.js` and the retro game (`legacy/retro.html`) are kept.
+- LAN mode not ported to 3D yet; `legacy/server.cjs` and the retro game (`legacy/retro.html`) are kept.
 - Full spec: `docs/plan-3d.md`.
 - 2026-12-21: new maps are written as one mirrored quarter (`maps/util.js`) so they are fair by construction; balance is tuned by changing layouts (cover placement), never by special-casing the bot. Lab glass is frosted + solid. Map/gun previews are rendered in code at load (no image files).

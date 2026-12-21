@@ -5,6 +5,7 @@ import { WEAPONS, MAIN_GUNS, falloff } from './weapons.js';
 import { DIFFICULTIES, makeBot, botUpdate } from './bot.js';
 
 const TAU = Math.PI * 2, PITCH_MAX = 1.3, HEAD_Y = 1.45, TOP_Y = 1.8, HIT_R = 0.3;
+export const KICK = 0.012; // camera pitch (rad) per unit of recoil: the renderer shows it AND shots use it, so the crosshair is where bullets go
 const BASE_SPEED = 2.7, SPRINT = 4.1, ADS_SPEED = 1.75, ROUND_END_TIME = 2.7;
 export const FIRST_TO = 3;
 
@@ -29,7 +30,7 @@ export class Game {
   makePlayer(mainId) {
     const s = this.mapDef.spawns[0], mk = id => ({ id, ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve });
     this.player = { x: s.x, y: s.y, z: this.world.floorAt(s.x, s.y), yaw: s.yaw, pitch: 0, hp: 100, plates: 3, guns: { main: mk(mainId), pistol: mk('pistol') },
-      cur: 'main', fireT: 0, reloadT: 0, swapT: 0, ads: false, recoil: 0, moving: false, sprint: false, walk: 0, spread: 0 };
+      cur: 'main', fireT: 0, reloadT: 0, swapT: 0, ads: false, recoil: 0, moving: false, sprint: false, movedNow: false, sprintNow: false, walk: 0, spread: 0 };
   }
   get weapon() { return WEAPONS[this.player.guns[this.player.cur].id]; }
   get gun() { return this.player.guns[this.player.cur]; }
@@ -92,7 +93,7 @@ export class Game {
   }
   updatePlayer(dt, inp) {
     const p = this.player, st = this.stats;
-    p.fireT = Math.max(0, p.fireT - dt); p.swapT = Math.max(0, p.swapT - dt); p.recoil = Math.max(0, p.recoil - dt * 5);
+    p.fireT = Math.max(-dt, p.fireT - dt); p.swapT = Math.max(0, p.swapT - dt); p.recoil = Math.max(0, p.recoil - dt * 5);
     if (inp.slot) { this.switchTo(inp.slot); inp.slot = null; }
     if (inp.reload) { this.startReload(); inp.reload = false; }
     if (inp.deploy) { this.deploy(); inp.deploy = false; }
@@ -105,15 +106,17 @@ export class Game {
     p.ads = !!inp.ads && p.swapT === 0 && !(n > 0 && inp.sprint);
     const speed = (p.ads ? ADS_SPEED : inp.sprint ? SPRINT : BASE_SPEED) * w.moveMult;
     p.moving = n > 0; p.sprint = n > 0 && inp.sprint && !p.ads;
+    const x0 = p.x, y0 = p.y;
     if (n) {
       this.world.step(p, (Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) * speed * dt / n, (Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) * speed * dt / n, PLAYER_R);
       p.walk += dt * speed * 5;
     }
     this.world.settle(p, dt);
+    p.movedNow = n > 0 && Math.hypot(p.x - x0, p.y - y0) > 0.5 * speed * dt; p.sprintNow = p.movedNow && p.sprint; // really moved (not just pushing into a wall): bot accuracy penalty uses this
     p.spread = (p.ads ? w.spreadAds : w.spreadHip) * (1 + (p.moving ? 0.5 : 0) * (p.ads ? 0.3 : 1) + (p.sprint ? 0.5 : 0)) + p.recoil * 0.012;
     const trigger = inp.fire && (w.auto || !this.lastFire);
     this.lastFire = inp.fire;
-    if (trigger && p.fireT === 0 && p.reloadT === 0 && p.swapT === 0) this.shoot();
+    if (trigger && p.fireT <= 0 && p.reloadT === 0 && p.swapT === 0) this.shoot();
   }
   switchTo(slot) {
     const p = this.player, to = slot === 'toggle' ? (p.cur === 'main' ? 'pistol' : 'main') : slot;
@@ -136,13 +139,14 @@ export class Game {
   shoot() {
     const p = this.player, g = this.gun, w = this.weapon, st = this.stats, W = this.world;
     if (!g.ammo) return this.startReload();
-    g.ammo--; st.shots++; p.fireT = w.fireDelay; p.recoil = Math.min(1.5, p.recoil + w.recoil);
+    const kick = p.recoil * KICK; // aim with the kick the camera is showing right now (before this shot adds more)
+    g.ammo--; st.shots++; p.fireT += w.fireDelay; p.recoil = Math.min(1.5, p.recoil + w.recoil);
     const ox = p.x, oy = p.y, oz = p.z + EYE;
     this.emit({ type: 'shot', id: w.id });
     let hit = false, head = false, dealt = 0, killed = false;
     const spread = p.spread;
     for (let k = 0; k < w.pellets; k++) {
-      const yaw = p.yaw + (this.rng() - 0.5) * spread, pitch = p.pitch + (this.rng() - 0.5) * spread, cp = Math.cos(pitch);
+      const yaw = p.yaw + (this.rng() - 0.5) * spread, pitch = p.pitch + kick + (this.rng() - 0.5) * spread, cp = Math.cos(pitch);
       const dx = Math.cos(yaw) * cp, dy = Math.sin(yaw) * cp, dz = Math.sin(pitch);
       const wall = W.march(ox, oy, oz, dx, dy, dz, 60), b = this.bot;
       const th = b && b.hp > 0 ? this.rayBot(ox, oy, oz, dx, dy, dz, wall.t, b) : null;

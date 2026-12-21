@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { buildMap, themeScene } from './mapbuild.js';
+import { buildMap, themeScene, disposeTree } from './mapbuild.js';
 import { makeBotModel } from './botmodel.js';
 import { makeViewModel } from './viewmodel.js';
 import { Fx } from './fx.js';
 import { EYE } from '../logic/world.js';
+import { KICK } from '../logic/game.js';
 
 const BASE_FOV = 78;
 // Graphics presets (menu setting). ratio = max pixel ratio, shadow = shadow map size (0 = off), aa = antialias (needs a reload to change).
@@ -34,25 +35,26 @@ export class Renderer {
     this.camera.aspect = this.vmCam.aspect = w / h; this.camera.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix();
   }
   setMap(world, theme) {
-    if (this.mapGroup) {
-      this.scene.remove(this.mapGroup.group); for (const l of this.lights || []) this.scene.remove(l);
-      this.mapGroup.group.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } });
+    let old = null;
+    if (this.mapGroup) { // free everything the old map owns on the GPU (meshes, textures, instance buffers, shadow map, sky)
+      this.scene.remove(this.mapGroup.group); old = this.mapGroup; for (const l of this.lights || []) { this.scene.remove(l); l.dispose?.(); }
     }
     this.world = world; this.theme = theme;
     this.lights = themeScene(this.scene, world, theme, 1, this.q.shadow);
     this.mapGroup = buildMap(world, theme); this.scene.add(this.mapGroup.group);
     this.lastBot = null; this.bot.group.visible = false; this.bot.blob.visible = false; this.camZ = world.floorAt(world.def.spawns[0].x, world.def.spawns[0].y);
     this.prewarm();
+    old?.dispose(); // after the prewarm render: the shadow pass still touches the old cover textures once (disposing earlier left one texture behind per switch)
   }
   // Compile every shader and upload every buffer/texture NOW (while a menu is up), so nothing hitches on the first shot, the first break or the bot's first appearance.
   // Everything that is normally hidden until used (bot, tracers, debris, every gun, muzzle flash) is shown for one throw-away render.
   prewarm() {
     const g = this.mapGroup, bot = this.bot, vms = this.vmScene.visible; let hid = [];
-    this.bot.group.visible = true; this.bot.blob.visible = true; this.bot.flash.visible = true; this.fx.setAllVisible(true); for (const d of g.freeDebris) d.m.visible = true;
+    this.bot.group.visible = true; this.bot.blob.visible = true; this.bot.flash.visible = true; this.bot.showAllGuns(true); this.fx.setAllVisible(true); for (const d of g.freeDebris) d.m.visible = true;
     this.vmScene.visible = true; this.vm.root.visible = true; this.vm.flash.visible = true; for (const o of Object.values(this.vm.guns)) { hid.push(o.visible); o.visible = true; }
     this.shadowDirty = true; this.camera.position.set(this.world.W / 2, 1.6, this.world.H / 2);
     this.gl.shadowMap.needsUpdate = true; this.gl.clear(); this.gl.render(this.scene, this.camera); this.gl.clearDepth(); this.gl.render(this.vmScene, this.vmCam);
-    this.bot.group.visible = false; this.bot.blob.visible = false; this.bot.flash.visible = false; this.fx.setAllVisible(false); for (const d of g.freeDebris) d.m.visible = false;
+    this.bot.group.visible = false; this.bot.blob.visible = false; this.bot.flash.visible = false; this.bot.showAllGuns(false); this.fx.setAllVisible(false); for (const d of g.freeDebris) d.m.visible = false;
     this.vmScene.visible = vms; this.vm.flash.visible = false; Object.values(this.vm.guns).forEach((o, i) => { o.visible = hid[i]; });
     this.gl.shadowMap.needsUpdate = true; this.shadowDirty = false;
   }
@@ -85,7 +87,7 @@ export class Renderer {
     const bob = Math.sin(p.walk) * 0.025 * this.bob, dz = p.z - this.camZ;
     this.camZ = Math.abs(dz) > 1.2 ? p.z : this.camZ + dz * Math.min(1, dt * 22);
     this.camera.position.set(p.x, this.camZ + EYE + bob, p.y);
-    this.camera.rotation.set(p.pitch + p.recoil * 0.012, -p.yaw - Math.PI / 2, 0);
+    this.camera.rotation.set(p.pitch + p.recoil * KICK, -p.yaw - Math.PI / 2, 0);
     // bot (its facing is eased: the AI changes heading in jumps between waypoints, strafing and aiming)
     if (b && game.phase !== 'pick') {
       const m = this.bot, lb = this._lb, fresh = !this.lastBot, moved = fresh ? 0 : Math.hypot(b.x - lb.x, b.y - lb.y); lb.x = b.x; lb.y = b.y; this.lastBot = lb;

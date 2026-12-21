@@ -20,6 +20,11 @@ function columnGeo(h00, h10, h11, h01) {
   return g;
 }
 
+// Free the GPU side of everything under `root`: geometry, instance buffers, materials and their textures.
+export function disposeTree(root) {
+  root.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [].concat(o.material || [])) { m.dispose(); for (const k in m) if (m[k]?.isTexture) m[k].dispose(); } }); // material first: its shadow depth-material copy is released before the texture goes
+}
+
 export function buildMap(world, theme) {
   const group = new THREE.Group(), T = theme, W = world.W, H = world.H;
   const floorM = mat({ map: floorTex(T.floor, T.floorAlt) }), floorM2 = mat({ map: floorTex(T.floorAlt, T.floor) });
@@ -118,6 +123,9 @@ export function buildMap(world, theme) {
   }
   const api = {
     group, covers, setCover, debris, freeDebris,
+    dispose() { // the tree covers everything attached; broken/removed covers, the damage tints and cached crate geometry are not attached any more
+      disposeTree(group); for (const m of [baseCrate, ...tints]) { m.map?.dispose(); m.dispose(); } for (const g of crateGeo.values()) g.dispose(); crackGeo.dispose(); crackM.dispose();
+    },
     rebuildCover() { for (const c of covers.values()) cg.remove(c.mesh); covers.clear(); for (const d of debris) { d.m.visible = false; freeDebris.push(d); } debris.length = 0; for (let i = 0; i < W * H; i++) setCover(i); },
     coverChanged(i, broke) { if (broke) breakAt(i); else { setCover(i); const c = covers.get(i); if (c) c.jitter = 0.12; } },
     updateDebris(dt) {
@@ -136,7 +144,7 @@ export function buildMap(world, theme) {
 
 // Sky, fog and lights for a theme. Returns the lights (so the caller can remove them later). `far` stretches the fog (map previews).
 export function themeScene(scene, world, T, far = 1, shadowSize = 2048) { // shadowSize 0 = no shadows. Real point lights are NOT used: every light multiplies the cost of every lit pixel (lamps are fake glows in buildMap).
-  scene.background = T.skyGrad ? gradientTex(...T.skyGrad) : new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.fog[0], T.fog[1] * far, T.fog[2] * far);
+  scene.background?.dispose?.(); scene.background = T.skyGrad ? gradientTex(...T.skyGrad) : new THREE.Color(T.sky); scene.fog = new THREE.Fog(T.fog[0], T.fog[1] * far, T.fog[2] * far);
   const W = world.W, H = world.H, hemi = new THREE.HemisphereLight(T.ambient[0], T.ambient[1], T.ambient[2]);
   const key = new THREE.DirectionalLight(T.key.color, T.key.intensity), c = new THREE.Vector3(W / 2, 0, H / 2), d = new THREE.Vector3(...T.key.dir).normalize();
   key.position.copy(c).addScaledVector(d, 30); key.target.position.copy(c); key.castShadow = shadowSize > 0;

@@ -110,6 +110,12 @@ function playMatch(def, diff, seed, stat) {
   for (let i = 0; i < 30 && g2.bot.cur === 'main'; i++) g2.update(DT, g2.input);
   console.log(`bot with empty rifle and you 3 away: now holding ${g2.bot.cur}, reloading=${g2.bot.reload > 0}`);
   if (g2.bot.cur !== 'pistol') fails.push('bot did not switch to pistol');
+  // Fully dry bot (no reserve for either gun): it must not freeze. It scrounges one pistol magazine, then shoots again.
+  const g3 = new Game({ mapDef: MAP_LIST[0], difficulty: 'standard', seed: 7 }); g3.pick('rifle');
+  Object.assign(g3.player, { x: 9.5, y: 9.5, hp: 1e6 }); Object.assign(g3.bot, { x: 12.5, y: 9.5, mag: 1, res: 0, pmag: 0, pres: 0, cur: 'main' }); g3.bot.shotT = 0;
+  let scr = false, afterShots = 0; for (let i = 0; i < 600; i++) { g3.update(DT, g3.input); if (g3.bot.reloadWhat === 'scrounge' && g3.bot.reload > 0) scr = true; if (scr && g3.bot.reload <= 0 && g3.bot.pmag < 12) afterShots++; }
+  console.log(`dry bot: scrounged=${scr}, shots after that (ticks with a spent pistol round) ${afterShots}, pistol mag ${g3.bot.pmag}`);
+  if (!scr || !afterShots) fails.push('dry bot froze (no scrounge / no shots afterwards)');
 }
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-').padStart(5);
 const BAND = { rookie: [85, 100], standard: [55, 85], veteran: [35, 65], elite: [10, 40] }, TARGET = { rookie: '90%+', standard: '~70%', veteran: '~50%', elite: '20-30%' };

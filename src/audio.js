@@ -33,7 +33,7 @@ export function playEvent(e, game) {
     case 'coverHit': beep(e.broke ? 70 : 200, e.broke ? 0.2 : 0.05, 0.05, 'square'); break;
     case 'sound': {
       const src = e.src, k = e.kind;
-      if (k === 'botShot') soundFrom(p, src, 105, 0.12, 0.11, 'sawtooth');
+      if (k === 'botShot') { const q = SHOT[e.id] || SHOT.rifle; soundFrom(p, src, q[0], q[1], q[2], q[3]); if (e.id === 'shotgun' || e.id === 'sniper') soundFrom(p, src, q[0] * 2.2, 0.05, 0.06, 'square'); } // same per-gun sound as the player's gun, quieter/panned by distance
       else if (k === 'botStep') soundFrom(p, src, 70, 0.05, 0.07, 'square');
       else if (k === 'botReload') soundFrom(p, src, 150, 0.2, 0.05);
       else if (k === 'botReloaded') soundFrom(p, src, 260, 0.08, 0.05);

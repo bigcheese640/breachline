@@ -2,6 +2,7 @@
 import { quarterMap } from './util.js';
 // Floors: n = trench (-1.0). < and v are ramps (a run of two = 0.5 slope per cell) up out of the trench.
 export const snow = quarterMap({
+  botAim: 0.95, // long open sightlines favour the bot more than the other maps: it aims a bit worse here (keeps standard inside its band)
   id: 'snow', name: 'Snow Outpost', blurb: 'Open snow with bunkers and sandbags. Two sunken trenches flank a long exposed middle.', tag: 'Long sightlines',
   q: [
     '###########',

@@ -7,7 +7,7 @@ export const lab = quarterMap({
     '#........',
     '#...b....',
     '#.gggg#g.',
-    '#.g....g.',
+    '#......g.',  // doorway in the west glass: the glass room is playable space (mirrored to all four rooms)
     '#.g.b#.#.',
     '#.#gg.g..',
     '#........',

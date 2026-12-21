@@ -3,7 +3,7 @@ import { Game } from './logic/game.js';
 import { MAP_LIST, MAPS } from './logic/maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { Hud } from './ui/hud.js';
-import { showMenu, showMaps, showPick, showPause, showReport, hideOverlay, setPreview } from './ui/menus.js';
+import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, hideOverlay, setPreview } from './ui/menus.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS } from './logic/weapons.js';
 import { initAudio, playEvent } from './audio.js';
@@ -15,11 +15,11 @@ const mapDef = MAPS[S.lastMap] || MAP_LIST[0];
 const game = new Game({ mapDef, difficulty: S.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
 const renderer = new Renderer(canvas, S.gfx); renderer.setMap(game.world, mapDef.theme);
 const hud = new Hud(document.querySelector('#hud'));
-let state = 'menu', last = 0, cancelPick = null; // menu | pick | playing | paused | report
+let state = 'menu', last = 0, cancelPick = null, holdT = 0; // menu | pick | hold (round built, waiting for the click that gives mouse lock) | playing | paused | report
 const keys = {}, mouse = { fire: false, ads: false };
 
 function requestLock() { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
-function toMenu() { cancelPick?.(); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }) }); }
+function toMenu() { cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }) }); }
 function startMatch(map = game.mapDef) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
   if (map.id !== game.mapDef.id) { game.loadMap(map, S.difficulty); renderer.setMap(game.world, map.theme); } else game.newMatch(S.difficulty);
@@ -27,7 +27,13 @@ function startMatch(map = game.mapDef) {
 }
 function enterPick() {
   state = 'pick'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
-  cancelPick = showPick(S, game, { onPick: id => { game.pick(id); state = 'playing'; hideOverlay(); requestLock(); } });
+  cancelPick = showPick(S, game, { onPick: id => { game.pick(id); hold(); } });
+}
+// Round is built but frozen (the loop only runs the game while 'playing') until the mouse is locked. A click on LOCK IN gets the lock within a few ms; the 10 s auto-pick has no click, so the lock fails and the player must click CLICK TO DEPLOY first.
+function go() { clearTimeout(holdT); if (state !== 'hold') return; state = 'playing'; hideOverlay(); requestLock(); }
+function hold() {
+  state = 'hold'; mouse.fire = mouse.ads = false; hideOverlay(); requestLock();
+  holdT = setTimeout(() => { if (state !== 'hold') return; if (document.pointerLockElement === canvas) go(); else showDeploy({ onGo: go }); }, 200);
 }
 function pause() {
   if (state !== 'playing') return;
@@ -40,7 +46,7 @@ function endMatch() {
   showReport(game, { onAgain: () => { startMatch(); }, onMenu: toMenu });
 }
 
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && state === 'playing') pause(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && state === 'playing') pause(); else if (document.pointerLockElement === canvas && state === 'hold') go(); });
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
@@ -81,23 +87,23 @@ function drain() {
   }
   game.events.length = 0;
 }
-const STEP = 1 / 50; // longest logic step: a slow frame is split in equal steps so collision/steering behave the same at any frame rate
+const STEP = 1 / 50, MAX_STEPS = 5; // longest logic step; a slow frame is split in equal steps so collision/steering behave the same at any frame rate. At most 5 steps (0.1 s) per frame: runs real-time down to 10 fps, a longer stall (tab in background) is dropped instead of spiralling
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  const dt = Math.min(MAX_STEPS * STEP, (t - last) / 1000 || 0); last = t;
   if (state === 'playing') {
     readInput(dt);
     const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)); for (let i = 0; i < n; i++) game.update(dt / n);
     drain();
     if (game.phase === 'pick') enterPick(); else if (game.phase === 'matchEnd') endMatch();
   } else if (state === 'menu') game.player.yaw += dt * 0.08; // slow idle pan behind the menu
-  renderer.vm.root.parent.visible = state === 'playing' || state === 'paused';
+  renderer.vm.root.parent.visible = state === 'playing' || state === 'paused' || state === 'hold';
   renderer.frame(game, dt);
   if (state !== 'menu') hud.update(game, dt, renderer.fov);
   requestAnimationFrame(frame);
 }
 toMenu(); requestAnimationFrame(frame);
 // Gallery pictures: render each map and gun once, right after the menu is up.
-setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url)); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url)); }, 30);
+setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url), renderer.q); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url), renderer.q); }, 30);
 
 // Dev-only handle for console testing: __bl.startMatch('elite', 'docks'); __bl.pick('sniper'); __bl.nearBot(); __bl.game.bot ...
 if (import.meta.env.DEV) {

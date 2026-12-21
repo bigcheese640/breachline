@@ -86,6 +86,12 @@ export function showPause({ onResume, onMenu }) {
   bind('#resume', onResume).focus(); bind('#menu', onMenu);
 }
 
+// Shown when a round is ready but the browser has not given us the mouse (auto-picked gun: no click happened). The game stays frozen until onGo.
+export function showDeploy({ onGo }) {
+  show(`<section class="card"><div class="eyebrow">ROUND READY</div><h2>CLICK TO DEPLOY</h2><p>Click the button (or press Enter) to lock the mouse and start the round. The rival is waiting.</p><button id="go">CLICK TO DEPLOY</button></section>`);
+  bind('#go', onGo).focus();
+}
+
 export function showReport(game, { onAgain, onMenu }) {
   const s = game.stats, won = game.wins >= 3, acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / MATCH REPORT</div><h2>${won ? 'MATCH WON' : 'MATCH LOST'}</h2>
