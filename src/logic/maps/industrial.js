@@ -11,6 +11,7 @@ const mirror = (row, mid) => row + mid + row.split('').reverse().map(c => SWAP[c
 export const industrial = {
   id: 'industrial',
   name: 'Industrial',
+  botAim: 0.9, // the extra bot guns made veteran too hard here (balance pass, guns branch): it aims a bit worse
   blurb: 'Mirrored warehouse yard. Three lanes, breakable crates, a raised ledge on each flank.',
   tag: 'Medium arena · 3 routes',
   rows: half.map((r, y) => mirror(r, y === 0 || y === 18 ? '#' : [2, 5, 13, 16].includes(y) ? 'b' : '.')),

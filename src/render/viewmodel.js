@@ -39,6 +39,33 @@ const BUILD = {
     part(g, B(0.05, 0.14, 0.05), dark, 0, -0.1, 0.16, [-0.3, 0, 0]); part(g, B(0.05, 0.05, 0.14), dark, 0.04, 0.03, 0.08);
     return -1.15;
   },
+  burst(g) { // slim carbine, three muzzle rings, carry-handle sight
+    part(g, B(0.06, 0.09, 0.46), steel, 0, 0, -0.04); part(g, C(0.016, 0.4), dark, 0, 0.01, -0.46, [X, 0, 0]);
+    for (const z of [-0.5, -0.58, -0.66]) part(g, C(0.026, 0.03), olive, 0, 0.01, z, [X, 0, 0]);
+    part(g, B(0.05, 0.18, 0.08), dark, 0, -0.13, 0.0, [0.12, 0, 0]); part(g, B(0.055, 0.1, 0.2), olive, 0, -0.01, 0.34); part(g, B(0.045, 0.13, 0.05), dark, 0, -0.1, 0.17, [-0.3, 0, 0]);
+    part(g, B(0.03, 0.03, 0.2), dark, 0, 0.075, 0.0); part(g, B(0.04, 0.012, 0.03), dark, 0, 0.095, 0.08); part(g, B(0.005, 0.045, 0.005), dark, 0, 0.088, -0.62); // sight line y = 0.1
+    return -0.7;
+  },
+  marksman(g) { // long barrel, wooden stock, short side-mounted scope (iron sights stay on the sight line)
+    part(g, B(0.065, 0.095, 0.5), steel, 0, 0, -0.02); part(g, C(0.017, 0.62), dark, 0, 0.012, -0.7, [X, 0, 0]); part(g, C(0.024, 0.07), dark, 0, 0.012, -1.0, [X, 0, 0]);
+    part(g, B(0.06, 0.15, 0.3), wood, 0, -0.03, 0.4, [0.1, 0, 0]); part(g, B(0.05, 0.16, 0.07), dark, 0, -0.13, 0.04, [0.15, 0, 0]); part(g, B(0.045, 0.12, 0.05), dark, 0, -0.1, 0.2, [-0.3, 0, 0]);
+    part(g, C(0.025, 0.2), steel, -0.06, 0.1, -0.05, [X, 0, 0]); part(g, C(0.03, 0.04), steel, -0.06, 0.1, -0.17, [X, 0, 0]); part(g, C(0.026, 0.02), glass, -0.06, 0.1, -0.19, [X, 0, 0]); part(g, B(0.04, 0.03, 0.03), dark, -0.03, 0.065, -0.05);
+    part(g, B(0.01, 0.04, 0.012), dark, -0.012, 0.075, 0.02); part(g, B(0.01, 0.04, 0.012), dark, 0.012, 0.075, 0.02); part(g, B(0.005, 0.05, 0.005), dark, 0, 0.088, -0.9); // sight line y = 0.09
+    return -1.03;
+  },
+  lmg(g) { // boxy receiver, shroud, bipod, big box mag
+    part(g, B(0.09, 0.12, 0.5), olive, 0, 0, -0.05); part(g, C(0.034, 0.5), steel, 0, 0.01, -0.55, [X, 0, 0]); part(g, C(0.018, 0.12), dark, 0, 0.01, -0.86, [X, 0, 0]);
+    part(g, B(0.1, 0.14, 0.17), dark, 0, -0.16, -0.02); part(g, B(0.06, 0.15, 0.3), olive, 0, -0.02, 0.4, [0.1, 0, 0]); part(g, B(0.05, 0.14, 0.05), dark, 0, -0.12, 0.17, [-0.3, 0, 0]);
+    part(g, B(0.01, 0.12, 0.01), dark, -0.045, -0.08, -0.6, [0, 0, 0.35]); part(g, B(0.01, 0.12, 0.01), dark, 0.045, -0.08, -0.6, [0, 0, -0.35]);
+    part(g, B(0.03, 0.04, 0.2), dark, 0, 0.08, -0.05); part(g, B(0.012, 0.03, 0.012), dark, -0.016, 0.115, 0.05); part(g, B(0.012, 0.03, 0.012), dark, 0.016, 0.115, 0.05); part(g, B(0.006, 0.05, 0.006), dark, 0, 0.1, -0.78); // sight line y = 0.12
+    return -0.92;
+  },
+  revolver(g) { // long barrel, fat cylinder, wooden grip, hammer
+    part(g, B(0.04, 0.07, 0.2), steel, 0, 0.03, -0.02); part(g, C(0.014, 0.22), dark, 0, 0.04, -0.23, [X, 0, 0]); part(g, C(0.036, 0.1), steel, 0, 0.025, 0.0, [X, 0, 0]);
+    part(g, B(0.045, 0.15, 0.07), wood, 0, -0.08, 0.1, [-0.35, 0, 0]); part(g, B(0.012, 0.03, 0.03), dark, 0, 0.075, 0.1, [0.5, 0, 0]);
+    part(g, B(0.008, 0.022, 0.012), dark, 0, 0.076, 0.07); part(g, B(0.006, 0.026, 0.01), dark, 0, 0.085, -0.33); // sight line y = 0.09
+    return -0.34;
+  },
   pistol(g) {
     part(g, B(0.05, 0.065, 0.24), steel, 0, 0.02, -0.04); part(g, B(0.045, 0.1, 0.1), dark, 0, 0.0, 0.0);
     part(g, B(0.05, 0.16, 0.07), dark, 0, -0.1, 0.07, [-0.25, 0, 0]); part(g, B(0.008, 0.024, 0.016), dark, -0.011, 0.068, 0.06); part(g, B(0.008, 0.024, 0.016), dark, 0.011, 0.068, 0.06); part(g, B(0.007, 0.022, 0.012), dark, 0, 0.066, -0.15); // sight line y = 0.07
@@ -47,7 +74,7 @@ const BUILD = {
 };
 
 // Where each gun sits in view when aiming: y = minus the sight line height, z puts the rear sight about 0.3 in front of the eye.
-const ADS = { rifle: { y: 0.098, z: -0.3 }, smg: { y: 0.112, z: -0.33 }, shotgun: { y: 0.066, z: -0.47 }, pistol: { y: 0.07, z: -0.36 }, sniper: { y: 0.1, z: -0.2 } };
+const ADS = { rifle: { y: 0.098, z: -0.3 }, smg: { y: 0.112, z: -0.33 }, shotgun: { y: 0.066, z: -0.47 }, pistol: { y: 0.07, z: -0.36 }, sniper: { y: 0.1, z: -0.2 }, burst: { y: 0.1, z: -0.3 }, marksman: { y: 0.09, z: -0.28 }, lmg: { y: 0.12, z: -0.3 }, revolver: { y: 0.09, z: -0.36 } };
 // Just the gun (no hands), for the weapon gallery pictures.
 export function gunModel(id) { const g = new THREE.Group(); BUILD[id](g); return g; }
 

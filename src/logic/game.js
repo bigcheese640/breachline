@@ -1,7 +1,7 @@
 // Round/match flow, player rules, shooting. Pure logic: the UI/render read this object and drain `events`.
 import { mulberry32 } from './rng.js';
 import { World, EYE, PLAYER_R, BOT_R } from './world.js';
-import { WEAPONS, MAIN_GUNS, falloff } from './weapons.js';
+import { WEAPONS, MAIN_GUNS, SIDEARMS, falloff } from './weapons.js';
 import { DIFFICULTIES, makeBot, botUpdate } from './bot.js';
 
 const TAU = Math.PI * 2, PITCH_MAX = 1.3, HEAD_Y = 1.45, TOP_Y = 1.8, HIT_R = 0.3;
@@ -28,17 +28,17 @@ export class Game {
     this.phase = 'pick'; this.timer = 0; this.player = null; this.bot = null; this.lastFire = false;
     this.makePlayer(MAIN_GUNS[0]);
   }
-  makePlayer(mainId) {
+  makePlayer(mainId, sideId = 'pistol') {
     const s = this.mapDef.spawns[0], mk = id => ({ id, ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve });
-    this.player = { x: s.x, y: s.y, z: this.world.floorAt(s.x, s.y), yaw: s.yaw, pitch: 0, hp: 100, plates: 3, guns: { main: mk(mainId), pistol: mk('pistol') },
-      cur: 'main', fireT: 0, reloadT: 0, swapT: 0, ads: false, recoil: 0, moving: false, sprint: false, movedNow: false, sprintNow: false, walk: 0, spread: 0 };
+    this.player = { x: s.x, y: s.y, z: this.world.floorAt(s.x, s.y), yaw: s.yaw, pitch: 0, hp: 100, plates: 3, guns: { main: mk(mainId), pistol: mk(SIDEARMS.includes(sideId) ? sideId : 'pistol') }, // slot key stays 'pistol'; the id is the chosen sidearm
+      cur: 'main', fireT: 0, reloadT: 0, swapT: 0, ads: false, recoil: 0, moving: false, sprint: false, movedNow: false, sprintNow: false, walk: 0, spread: 0, burst: 0, bloom: 0 };
   }
   get weapon() { return WEAPONS[this.player.guns[this.player.cur].id]; }
   get gun() { return this.player.guns[this.player.cur]; }
   // Called after the weapon pick (or by the sim): builds the round.
-  pick(mainId) {
+  pick(mainId, sideId = 'pistol') {
     if (this.phase !== 'pick') return;
-    this.world.reset(); this.makePlayer(mainId);
+    this.world.reset(); this.makePlayer(mainId, sideId);
     const s = this.mapDef.spawns[1], botGun = MAIN_GUNS[Math.floor(this.rng() * MAIN_GUNS.length)];
     this.bot = makeBot(s, botGun, this.difficulty, this.rng); this.bot.z = this.world.floorAt(s.x, s.y);
     this.phase = 'live'; this.timer = 0; this.lastFire = false;
@@ -95,7 +95,7 @@ export class Game {
   }
   updatePlayer(dt, inp) {
     const p = this.player, st = this.stats;
-    p.fireT = Math.max(-dt, p.fireT - dt); p.swapT = Math.max(0, p.swapT - dt); p.recoil = Math.max(0, p.recoil - dt * 5);
+    p.fireT = Math.max(-dt, p.fireT - dt); p.swapT = Math.max(0, p.swapT - dt); p.recoil = Math.max(0, p.recoil - dt * 5); p.bloom = Math.max(0, p.bloom - dt * 0.06);
     if (inp.slot) { this.switchTo(inp.slot); inp.slot = null; }
     if (inp.reload) { this.startReload(); inp.reload = false; }
     if (inp.deploy) { this.deploy(); inp.deploy = false; }
@@ -115,21 +115,21 @@ export class Game {
     }
     this.world.settle(p, dt);
     p.movedNow = n > 0 && Math.hypot(p.x - x0, p.y - y0) > 0.5 * speed * dt; p.sprintNow = p.movedNow && p.sprint; // really moved (not just pushing into a wall): bot accuracy penalty uses this
-    p.spread = (p.ads ? w.spreadAds : w.spreadHip) * (1 + (p.moving ? 0.5 : 0) * (p.ads ? 0.3 : 1) + (p.sprint ? 0.5 : 0)) + p.recoil * 0.012;
-    const trigger = inp.fire && (w.auto || !this.lastFire);
+    p.spread = (p.ads ? w.spreadAds : w.spreadHip) * (1 + (p.moving ? 0.5 : 0) * (p.ads ? 0.3 : 1) + (p.sprint ? 0.5 : 0)) + p.recoil * 0.012 + p.bloom; // bloom: LMG spread that builds while holding fire
+    const trigger = (inp.fire && (w.auto || !this.lastFire)) || p.burst > 0; // a started burst finishes by itself
     this.lastFire = inp.fire;
     if (trigger && p.fireT <= 0 && p.reloadT === 0 && p.swapT === 0) this.shoot();
   }
   switchTo(slot) {
     const p = this.player, to = slot === 'toggle' ? (p.cur === 'main' ? 'pistol' : 'main') : slot;
     if (to === p.cur || !p.guns[to]) return;
-    p.cur = to; p.reloadT = 0; p.swapT = this.weapon.swapTime; p.fireT = 0;
+    p.cur = to; p.reloadT = 0; p.burst = 0; p.swapT = this.weapon.swapTime; p.fireT = 0;
     this.emit({ type: 'swap', id: this.weapon.id });
   }
   startReload() {
     const p = this.player, g = this.gun, w = this.weapon;
     if (p.reloadT || p.swapT || g.ammo >= w.mag || !g.reserve) return;
-    p.reloadT = w.reload; this.emit({ type: 'reload' }); this.toast('RELOADING');
+    p.reloadT = w.reload; p.burst = 0; this.emit({ type: 'reload' }); this.toast('RELOADING');
   }
   deploy() {
     const p = this.player, W = this.world, x = Math.floor(p.x + Math.cos(p.yaw) * 1.25), y = Math.floor(p.y + Math.sin(p.yaw) * 1.25);
@@ -142,7 +142,8 @@ export class Game {
     const p = this.player, g = this.gun, w = this.weapon, st = this.stats, W = this.world;
     if (!g.ammo) return this.startReload();
     const kick = p.recoil * KICK; // aim with the kick the camera is showing right now (before this shot adds more)
-    g.ammo--; st.shots++; p.fireT += w.fireDelay; p.recoil = Math.min(1.5, p.recoil + w.recoil);
+    g.ammo--; st.shots++; if (w.burst) p.burst = p.burst > 0 ? p.burst - 1 : w.burst - 1; // burst guns: short gap between rounds, the full delay after the last
+    p.fireT += w.burst && p.burst > 0 ? w.burstGap : w.fireDelay; p.recoil = Math.min(1.5, p.recoil + w.recoil); p.bloom = Math.min(w.bloomMax || 0, p.bloom + (w.bloom || 0));
     const ox = p.x, oy = p.y, oz = p.z + EYE;
     this.emit({ type: 'shot', id: w.id });
     let hit = false, head = false, dealt = 0, killed = false;

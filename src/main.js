@@ -30,7 +30,7 @@ function startMatch(map = game.mapDef, practice = false) {
 }
 function enterPick() {
   state = 'pick'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
-  cancelPick = showPick(S, game, { onPick: id => { game.pick(id); hold(); } });
+  cancelPick = showPick(S, game, { onPick: (id, side) => { game.pick(id, side); hold(); } });
 }
 // Round is built but frozen (the loop only runs the game while 'playing') until the mouse is locked. A click on LOCK IN gets the lock within a few ms; the 10 s auto-pick has no click, so the lock fails and the player must click CLICK TO DEPLOY first.
 function go() { clearTimeout(holdT); if (state !== 'hold') return; state = 'playing'; hideOverlay(); requestLock(); }
@@ -118,7 +118,7 @@ if (import.meta.env.DEV) {
       if (m.id !== game.mapDef.id) { game.loadMap(m, S.difficulty); renderer.setMap(game.world, m.theme); } else game.newMatch(S.difficulty);
       hud.show(true); hud.reset(); hideOverlay(); cancelPick?.(); initAudio(); state = 'playing'; return this;
     },
-    pick(gun = 'rifle') { cancelPick?.(); game.pick(gun); state = 'playing'; hideOverlay(); drain(); return this; },
+    pick(gun = 'rifle', side) { cancelPick?.(); game.pick(gun, side); state = 'playing'; hideOverlay(); drain(); return this; },
     aimAtBot() { const p = game.player, b = game.bot; p.yaw = Math.atan2(b.y - p.y, b.x - p.x); p.pitch = Math.atan2(b.z + 1.1 - (p.z + 1.6), Math.hypot(b.x - p.x, b.y - p.y)); },
     teleport(x, y) { Object.assign(game.player, { x, y, z: game.world.floorAt(x, y) }); },
     nearBot(d = 7) { // stand an open cell ~d from the rival with a clear line to it, and face it
@@ -134,7 +134,7 @@ if (import.meta.env.DEV) {
   // http://localhost:5179/#play&gun=sniper&map=docks&near&ads&fire jumps straight into a round (handy for screenshots)
   if (location.hash.startsWith('#play')) {
     const q = Object.fromEntries(location.hash.slice(1).split('&').map(kv => kv.split('=')));
-    window.__bl.startMatch(null, q.map).pick(q.gun || 'rifle'); if ('near' in q) window.__bl.nearBot(+q.near || 7);
+    window.__bl.startMatch(null, q.map).pick(q.gun || 'rifle', q.side); if ('near' in q) window.__bl.nearBot(+q.near || 7);
     if ('fire' in q) mouse.fire = true; if ('ads' in q) mouse.ads = true;
   }
 }

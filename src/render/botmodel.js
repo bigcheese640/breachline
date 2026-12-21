@@ -16,7 +16,7 @@ export function makeBotModel() {
   const gun = new THREE.Group(); gun.position.set(0.2, 1.18, 0.0); g.add(gun);
   // the bot's real guns: the same models as the first-person ones (they face -Z, so turn them to +X), half size, rear end at the shoulder; muzzle x per gun for the flash
   const guns = {};
-  for (const id of ['rifle', 'smg', 'shotgun', 'sniper', 'pistol']) {
+  for (const id of ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'marksman', 'lmg', 'pistol']) {
     const m = gunModel(id), h = new THREE.Group(); h.add(m); m.rotation.y = -Math.PI / 2; h.scale.setScalar(0.5);
     const bb = new THREE.Box3().setFromObject(h); h.position.x = -0.12 - bb.min.x; h.userData.muzzle = bb.max.x + h.position.x - 0.03; h.visible = false; gun.add(h); guns[id] = h;
   }

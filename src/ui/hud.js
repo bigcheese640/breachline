@@ -1,6 +1,7 @@
 // DOM HUD over the canvas (crosshair, markers, vitals, ammo, banner...) + the minimap canvas.
 import { FIRST_TO } from '../logic/game.js';
 import { DIFFICULTIES } from '../logic/bot.js';
+import { WEAPONS } from '../logic/weapons.js';
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 // DOM writes are expensive when done 60x a second: these only touch the DOM when the value actually changed.
@@ -49,7 +50,7 @@ export class Hud {
     sty(el.bar, 'width', hp + '%'); sty(el.bar, 'background', p.hp < 30 ? '#f9755d' : '#a8dfc8');
     txt(el.wname, w.name.toUpperCase() + (p.swapT > 0 ? ' · SWAP' : ''));
     txt(el.ammo, p.reloadT > 0 ? 'RELOAD' : String(g.ammo).padStart(2, '0') + ' / ' + g.reserve);
-    txt(el.cover, `COVER ${p.plates}  [E]   ·   [1] ${p.guns.main.id.toUpperCase()}  [2] PISTOL`);
+    txt(el.cover, `COVER ${p.plates}  [E]   ·   [1] ${p.guns.main.id.toUpperCase()}  [2] ${WEAPONS[p.guns.pistol.id].name.toUpperCase()}`);
     txt(el.hint, live && !p.reloadT && g.ammo <= Math.max(1, Math.floor(w.mag * 0.25)) ? (g.ammo || g.reserve ? 'PRESS R TO RELOAD' : 'OUT OF AMMO') : '');
     sty(el.hint, 'color', g.ammo ? '#ffe0a1' : '#ff896e');
     // round banner

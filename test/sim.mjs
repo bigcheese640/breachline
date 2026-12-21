@@ -25,7 +25,7 @@ function brain(g, B, r) { // fills and returns the input for this tick
   B.errT -= DT; if (B.errT <= 0) { B.errT = 0.3; B.ex = gauss(r) * HUMAN.aimErr; B.ey = gauss(r) * HUMAN.aimErr; }
   B.strafeT -= DT; if (B.strafeT <= 0) { B.strafeT = 0.6 + r() * 0.7; B.strafe = r() < 0.5 ? 1 : -1; }
   B.par ^= 1;
-  const gun = g.gun, pref = { rifle: 7, smg: 4.5, shotgun: 2.2, sniper: 13, pistol: 6 }[w.id];
+  const gun = g.gun, pref = { rifle: 7, smg: 4.5, shotgun: 2.2, sniper: 13, burst: 7, marksman: 10, lmg: 7, pistol: 6, revolver: 6 }[w.id];
   B.wpT -= DT;
   if (B.wpT <= 0 || !B.wp) { B.wp = W.path(p.x, p.y, b.x, b.y); B.wpT = 0.25; }
   if (vis && B.seen >= B.react) {
@@ -34,7 +34,7 @@ function brain(g, B, r) { // fills and returns the input for this tick
     p.pitch = turn(p.pitch, Math.atan2(dz, d) + B.ey, HUMAN.turn * 0.7 * DT);
     const aimed = Math.abs(wrap(p.yaw - toBot)) < 0.08;
     if (gun.ammo === 0 && p.cur === 'main' && p.guns.pistol.ammo > 0) inp.slot = 'pistol';
-    inp.ads = w.adsZoom >= 2.5 ? d > 5 : (w.id === 'rifle' && d > 10);
+    inp.ads = w.adsZoom >= 2.5 ? d > 5 : ((w.id === 'rifle' || w.id === 'lmg') && d > 10) || (w.id === 'marksman' && d > 7); // ADS rule per gun
     const reach = { shotgun: 9, smg: 13 }[w.id] || 40, close = (w.id === 'shotgun' || w.id === 'smg') && d > pref + 3;
     inp.fire = aimed && gun.ammo > 0 && d < reach && (w.auto || B.par === 1);
     if (!inp.ads) { inp.s = close ? 0.5 : B.strafe; inp.f = d > pref + 1.5 ? 1 : d < pref * 0.5 ? -1 : 0; inp.sprint = close; } // short guns sprint the gap
@@ -77,7 +77,7 @@ function playMatch(def, diff, seed, stat) {
       stuckN = Math.max(stuckN, g.bot.stuckN);
     }
     for (const e of g.events) if (e.type === 'roundEnd') {
-      if (process.env.LOG) console.log(`${pickGun} vs ${g.bot.wid} ${e.won ? 'WIN ' : 'LOSS'} t=${g.time.toFixed(1)} php=${g.player.hp.toFixed(0)} bhp=${g.bot.hp.toFixed(0)} shots=${g.stats.shots} hits=${g.stats.hits} dealt=${g.stats.dealt.toFixed(0)} taken=${g.stats.taken.toFixed(0)} pos=${g.player.x.toFixed(1)},${g.player.y.toFixed(1)} bot=${g.bot.x.toFixed(1)},${g.bot.y.toFixed(1)}`);
+      if (process.env.LOG) console.log(`${pickGun} vs ${g.bot.wid} ${e.won ? 'WIN ' : 'LOSS'} d=${g.difficulty} t=${g.time.toFixed(1)} php=${g.player.hp.toFixed(0)} bhp=${g.bot.hp.toFixed(0)} shots=${g.stats.shots} hits=${g.stats.hits} dealt=${g.stats.dealt.toFixed(0)} taken=${g.stats.taken.toFixed(0)} pos=${g.player.x.toFixed(1)},${g.player.y.toFixed(1)} bot=${g.bot.x.toFixed(1)},${g.bot.y.toFixed(1)}`);
       const a = stat.gun[pickGun] ||= { w: 0, n: 0 }; a.n++; a.w += e.won;
       const c = stat.botGun[g.bot.wid] ||= { w: 0, n: 0 }; c.n++; c.w += e.won;
       stat.rounds.n++; stat.rounds.w += e.won;

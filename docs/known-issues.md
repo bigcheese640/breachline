@@ -14,4 +14,5 @@
 - Shot origin is the eye (`p.z + EYE`), the camera also has a small walking bob and a smoothed height on ramps, so the shot starts up to ~0.03-0.2 off the camera centre (parallel, not angular).
 - The bot's cover shots do a fixed 26 damage whatever gun it holds (but cost a bullet).
 
-- Snow's sandbag/bunker blocks (`B`, solid 2.6) are taller than the player, so Snow feels boxed-in despite its "long sightlines" blurb (seen in the 21 Dec playtest). Not changed yet; lowering them would need a retune.
+- Snow's sandbag/bunker blocks (`B`, solid 2.6) are taller than the player, so Snow feels boxed-in despite its "long sightlines" blurb (seen in the 21 Dec playtest). Not changed yet; lowering them would need a retune.- Bot burst/LMG don't burst or bloom (one shot per `botDelay`), so those guns feel like plain semi/auto when the bot holds them.
+- Revolver has no bot use. Sidearm choice is a button on the pick screen only (no keyboard shortcut).
