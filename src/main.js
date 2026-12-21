@@ -1,14 +1,16 @@
 import './ui/style.css';
 import { Game } from './logic/game.js';
-import { MAP_LIST } from './logic/maps/index.js';
+import { MAP_LIST, MAPS } from './logic/maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { Hud } from './ui/hud.js';
-import { showMenu, showPick, showPause, showReport, hideOverlay } from './ui/menus.js';
+import { showMenu, showMaps, showPick, showPause, showReport, hideOverlay, setPreview } from './ui/menus.js';
+import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
+import { MAIN_GUNS } from './logic/weapons.js';
 import { initAudio, playEvent } from './audio.js';
 import { loadSettings, saveSettings } from './settings.js';
 
 const canvas = document.querySelector('#view'), S = loadSettings();
-const mapDef = MAP_LIST[0];
+const mapDef = MAPS[S.lastMap] || MAP_LIST[0];
 const game = new Game({ mapDef, difficulty: S.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
 const renderer = new Renderer(canvas); renderer.setMap(game.world, mapDef.theme);
 const hud = new Hud(document.querySelector('#hud'));
@@ -16,12 +18,12 @@ let state = 'menu', last = 0, cancelPick = null; // menu | pick | playing | paus
 const keys = {}, mouse = { fire: false, ads: false };
 
 function requestLock() { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
-function toMenu() { cancelPick?.(); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onStart: startMatch }); }
-function startMatch() {
-  initAudio(); S.difficulty = overlayDifficulty(); saveSettings(S);
-  game.newMatch(S.difficulty); hud.show(true); hud.reset(); enterPick();
+function toMenu() { cancelPick?.(); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }) }); }
+function startMatch(map = game.mapDef) {
+  initAudio(); S.lastMap = map.id; saveSettings(S);
+  if (map.id !== game.mapDef.id) { game.loadMap(map, S.difficulty); renderer.setMap(game.world, map.theme); } else game.newMatch(S.difficulty);
+  hud.show(true); hud.reset(); enterPick();
 }
-const overlayDifficulty = () => document.querySelector('#difficulty')?.value || S.difficulty;
 function enterPick() {
   state = 'pick'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
   cancelPick = showPick(S, game, { onPick: id => { game.pick(id); state = 'playing'; hideOverlay(); requestLock(); } });
@@ -90,18 +92,35 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 toMenu(); requestAnimationFrame(frame);
+// Gallery pictures: render each map and gun once, right after the menu is up.
+setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url)); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url)); }, 30);
 
-// Dev-only handle for console testing: __bl.startMatch('elite'); __bl.pick('sniper'); __bl.game.bot ...
+// Dev-only handle for console testing: __bl.startMatch('elite', 'docks'); __bl.pick('sniper'); __bl.nearBot(); __bl.game.bot ...
 if (import.meta.env.DEV) {
   window.__bl = {
     game, renderer, hud, S, mouse, keys,
     get state() { return state; },
-    startMatch(d) { if (d) S.difficulty = d; game.newMatch(S.difficulty); hud.show(true); hud.reset(); hideOverlay(); cancelPick?.(); initAudio(); state = 'playing'; return this; },
+    startMatch(d, mapId) {
+      if (d) S.difficulty = d; const m = MAPS[mapId] || game.mapDef;
+      if (m.id !== game.mapDef.id) { game.loadMap(m, S.difficulty); renderer.setMap(game.world, m.theme); } else game.newMatch(S.difficulty);
+      hud.show(true); hud.reset(); hideOverlay(); cancelPick?.(); initAudio(); state = 'playing'; return this;
+    },
     pick(gun = 'rifle') { cancelPick?.(); game.pick(gun); state = 'playing'; hideOverlay(); drain(); return this; },
     aimAtBot() { const p = game.player, b = game.bot; p.yaw = Math.atan2(b.y - p.y, b.x - p.x); p.pitch = Math.atan2(b.z + 1.1 - (p.z + 1.6), Math.hypot(b.x - p.x, b.y - p.y)); },
     teleport(x, y) { Object.assign(game.player, { x, y, z: game.world.floorAt(x, y) }); },
+    nearBot(d = 7) { // stand an open cell ~d from the rival with a clear line to it, and face it
+      const W = game.world, b = game.bot; let best = null;
+      for (let y = 0; y < W.H; y++) for (let x = 0; x < W.W; x++) if (W.isOpen(x, y) && Math.abs(W.base[y * W.W + x] - b.z) < 0.3) {
+        const dd = Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y); if (W.los(x + 0.5, y + 0.5, 1.6, b.x, b.y, b.z + 1.3) && (!best || Math.abs(dd - d) < Math.abs(best.dd - d))) best = { x: x + 0.5, y: y + 0.5, dd };
+      }
+      if (best) this.teleport(best.x, best.y); this.aimAtBot(); return best;
+    },
     pause, toMenu,
   };
-  // http://localhost:5179/#play[=gun] jumps straight into a round (handy for screenshots)
-  if (location.hash.startsWith('#play')) { const g = (location.hash.split('=')[1] || 'rifle').split('&')[0]; window.__bl.startMatch().pick(g); if (location.hash.includes('near')) { window.__bl.teleport(12.5, 8.5); window.__bl.aimAtBot(); } if (location.hash.includes('fire')) mouse.fire = true; }
+  // http://localhost:5179/#play&gun=sniper&map=docks&near&ads&fire jumps straight into a round (handy for screenshots)
+  if (location.hash.startsWith('#play')) {
+    const q = Object.fromEntries(location.hash.slice(1).split('&').map(kv => kv.split('=')));
+    window.__bl.startMatch(null, q.map).pick(q.gun || 'rifle'); if ('near' in q) window.__bl.nearBot(+q.near || 7);
+    if ('fire' in q) mouse.fire = true; if ('ads' in q) mouse.ads = true;
+  }
 }

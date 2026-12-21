@@ -16,6 +16,7 @@ export class Game {
     this.events = []; this.time = 0; this.input = newInput();
     this.newMatch();
   }
+  loadMap(mapDef, difficulty = this.difficulty) { this.mapDef = mapDef; this.world = new World(mapDef); this.newMatch(difficulty); }
   emit(e) { this.events.push(e); }
   toast(text) { this.emit({ type: 'toast', text }); }
   newMatch(difficulty = this.difficulty) {
@@ -67,7 +68,26 @@ export class Game {
     if (this.phase !== 'live') return;
     this.updatePlayer(dt, input);
     botUpdate(this, dt);
+    this.separate();
     if (this.player.hp <= 0) this.finishRound(false);
+  }
+  // Player and bot are solid to each other (only when standing at about the same height).
+  separate() {
+    const p = this.player, b = this.bot, min = 0.46;
+    if (b.hp <= 0 || Math.abs(p.z - b.z) > 1) return;
+    const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy);
+    if (d >= min) return;
+    const nx = d > 1e-4 ? dx / d : 1, ny = d > 1e-4 ? dy / d : 0, h = (min - d) / 2;
+    const a = this.nudge(p, -nx * h, -ny * h, 0.19), c = this.nudge(b, nx * h, ny * h, 0.23);
+    if (!a) this.nudge(b, nx * h, ny * h, 0.23); // if one is against a wall the other takes the whole push
+    if (!c) this.nudge(p, -nx * h, -ny * h, 0.19);
+  }
+  nudge(e, sx, sy, r) {
+    const W = this.world;
+    if (!W.blocked(e.x + sx, e.y + sy, r, e.z)) { e.x += sx; e.y += sy; return true; }
+    if (!W.blocked(e.x + sx, e.y, r, e.z)) { e.x += sx; return true; }
+    if (!W.blocked(e.x, e.y + sy, r, e.z)) { e.y += sy; return true; }
+    return false;
   }
   updatePlayer(dt, inp) {
     const p = this.player, st = this.stats;

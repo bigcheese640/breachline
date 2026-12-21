@@ -1,0 +1,59 @@
+# Build notes (3D rebuild, stages A + B)
+
+Done: 5 maps (Industrial, Night Docks, Snow Outpost, Rooftops, Underground Lab), 5 guns with real ADS poses + sniper scope, bot with 4 difficulties (swaps to its pistol), body collision, map + weapon gallery sliders, three.js render, HUD, menus, audio, headless sim over every map x difficulty.
+
+## File map
+- `index.html` Vite entry. `src/main.js` wires input, game loop, menus, `window.__bl` (dev only).
+- `src/logic/` (no three.js, no DOM):
+  - `maps/util.js` `quarterMap()` (write a top-left quarter, it is mirrored left-right and top-bottom), `maps/{industrial,docks,snow,roof,lab}.js`.
+  - `rng.js` seeded RNG. `weapons.js` the one gun table + `falloff()`. `world.js` grid, heights, ramps, collision, 3D ray march, LOS, BFS.
+  - `bot.js` bot AI + `DIFFICULTIES`. `game.js` `Game`: player rules, shooting, round/match flow, `events` queue.
+  - `maps/industrial.js` map data + theme, `maps/index.js` the list (`MAP_LIST`).
+- `src/render/`: `renderer.js` (scene, camera, events->visuals), `mapbuild.js` (map -> meshes, cover damage/debris, `themeScene()` sky/fog/lights), `decor.js` (per-theme scenery: cranes, snow flakes, skyline, ceiling), `previews.js` (renders each map + gun once to an image for the galleries), `botmodel.js`, `viewmodel.js` (5 guns), `fx.js` (tracers/sparks), `textures.js` (canvas textures).
+- `src/ui/`: `hud.js` (HUD DOM + minimap + damage arc), `gallery.js` (the slider component), `menus.js` (menu, map gallery, weapon gallery, pause, report), `style.css`.
+- `src/audio.js`, `src/settings.js` (localStorage `breachline3d`, validated).
+- `test/sim.mjs` = `npm test [matches-per-cell, default 200]` (about 16 s). Env: `MAPS=snow,roof` subset, `GUN=shotgun` forces the player's gun, `LOG=1` one line per round, `VERBOSE=1` per-gun detail per cell. It asserts: spawns reach each other, 3 routes walkable (BFS), no bot idle > 5 s, no exceptions, win rate per difficulty inside a band, no gun dominant (spread <= 35 points), bodies push apart, bot swaps to pistol.
+
+## Map format (how to add a map)
+A map def (see `maps/industrial.js`):
+```
+{ id, name, blurb, tag,
+  rows:   ['#####', '#..b#', ...]   // equal-length strings, one char per cell, 1 cell = 1 unit
+  floors: ['00000', '0220<', ...]    // optional, same size. digit = floor height * 0.5 (2 = 1.0); m = -0.5, n = -1.0 (trenches)
+                                     //   > < ^ v = ramp rising toward +x / -x / -y(up the rows) / +y
+  legend: { 'x': { kind, solid, hp?, round? } },   // optional extra/overridden cell types
+  routes: [[x,y],[x,y],[x,y]],       // one open cell per route (north/middle/south on the centre column); the test checks each is walkable from both spawns
+  spawns: [{x,y,yaw},{x,y,yaw}],     // yaw 0 = looking +x
+  theme:  { decor:'docks|snow|roof|lab', skyGrad:[top,bottom] (optional gradient sky), coverStyle:'sand|vent' (default crate), sky, fog:[c,near,far], ambient:[sky,ground,intensity], key:{color,intensity,dir}, floor, floorAlt, platform, wall, wallTrim, sheet, drum, crate, crateBand, accent, lamps:[{x,y,z,color,intensity,distance}], minimap:{wall,cover,platform} } }
+```
+- Default legend: `#` wall (solid 3), `.` floor, `b` destructible cover (solid 2, hp 65), `s` sheet wall (3), `d` drum (2.2, drawn round). `kind` picks the theme colour (`theme[kind]`), so a new kind (e.g. `container`) needs a `theme.container` colour, otherwise it falls back to `theme.wall`. `kind:'cover'` = destructible; anything else solid is permanent.
+- A run of the same ramp char in a line is ONE long ramp (e.g. `<<` rises over 2 cells); the low end is the neighbour cell behind the run, the high end the neighbour ahead, so those must be flat cells at the right heights. Keep slope <= 0.5 per cell (the 0.35 step-up limit applies at 30 fps).
+- Solid height is measured from the cell's floor. Walking: step up <= 0.35, drop down <= 1.25 (bots too). Edge rule: both cells' floors at the shared edge must match, so a platform edge without a ramp is a one-way drop.
+- Legend entry extras: `look: 'container'|'ac'|'glass'|'round'`, `colors:[hex,...]` (container: one box per colour = stacked). `lamps` are `{x,y,z,color,intensity,distance}` (x,y grid, z height). Keep to <= ~8 lights.
+- To add: create `maps/<id>.js`, add it to `MAP_LIST` in `maps/index.js`. The map gallery, previews, settings (`lastMap`) and `npm test` all loop over `MAP_LIST`, nothing else to wire.
+- Mirroring: use `quarterMap()` (util.js) like the four new maps: you write the top-left quarter + centre column, it mirrors both ways (swapping `<` `>` and `^` `v`) and mirrors lamps. Industrial still writes its left half by hand.
+- Not in the format: truly see-through glass (the lab glass is frosted and blocks shots and sight, so it is fair), lights inside walls. New props = a `look` in `mapbuild.js` or a scenery builder in `decor.js`.
+- Ramps are checked at both edge ends inset by body radius (a ramp entered from its side is steeper than at its middle); `settle()` never drops a body below the ramp it overlaps (this fixed a real stuck bug on Rooftops).
+
+## Game API
+`new Game({mapDef, difficulty, seed})`, `game.loadMap(mapDef, difficulty)` (new world, new match), `game.newMatch(diff)` -> phase `pick`; `game.pick(gunId)` starts the round; `game.update(dt, input)`; read `game.player/bot/phase/wins/losses/stats`; drain `game.events`. Phases: pick -> live -> roundEnd -> (pick | matchEnd). `game.separate()` keeps the two bodies apart (called every update).
+Bot has `cur: 'main'|'pistol'`, `mag`, `pmag`; it draws the pistol when the main mag is empty and you are within 9 cells, and reloads the main gun when nobody is close.
+
+## Gallery API (`src/ui/gallery.js`)
+`createGallery(rootEl, { items, render(item, i) -> html, index, label, noun, onChange(item, i), onSelect(item, i) })` -> `{ index, go(i), select(), destroy() }`. Call `destroy()` when the screen goes away (menus.js does this through its `cleanup` hook). Cards get `data-d` = distance from the centre (0..3) and class `on` for the centre one; the look is all CSS (`.gal-*`, `.gcard` in style.css). Input: arrows / A D / Home End, on-screen buttons, wheel + sideways trackpad (debounced: one flick = one card), drag/swipe, click a side card to go to it, Enter / click centre = `onSelect`. Dots + "2 / 5" counter under it, focus outline on the centre card, buttons have aria-labels.
+- Map gallery: `showMaps(S, {onBack, onPlay(mapDef)})` in menus.js. Weapon gallery: `showPick(S, game, {onPick(gunId)})` (10 s auto-pick with a bar, last gun pre-selected). Stat bars come from `gunStats(weapon)` (menus.js), pictures from `render/previews.js` via `setPreview(kind, id, url)`.
+- Dev (npm run dev only): `window.__bl.startMatch(diff, mapId).pick(gun)`, `__bl.nearBot(d)`, `__bl.mouse.ads = true`; URL `#play&gun=sniper&map=docks&near=7&ads&fire`.
+
+## Balance (see the table in the stage A report; numbers live in `bot.js` DIFFICULTIES and `weapons.js`)
+Bot fire rate = `shotDelay x weapon.botDelay`; hit chance = aim x range factor x far penalty - player move penalty (-0.08 moving, -0.2 sprinting); per-hit head chance per difficulty. Sim player is a script (0.3 s reaction, ~0.035 rad aim error, sprints the gap with SMG/shotgun), so gun win rates are indicative only.
+
+## Unfinished / shaky
+- Win rates are from the scripted sim player (0.3 s reaction, sees the bot up to 30 cells, the bot only 16), so they are indicative. Last run: see `docs/progress.md`. Lab Veteran is the highest (60%), Industrial Veteran 55%.
+- Checked by driving headless Chrome (Metal GPU): menu, map gallery (keys, buttons, wheel flick, sideways flick, drag, side-card click), weapon gallery + 10 s auto-pick, a live round on all 5 maps, ADS on rifle/SMG/shotgun/pistol, sniper scope, built `dist/` serving. NOT checked: touch swipe on a real touch screen (only mouse drag, same code path via pointer events), pointer lock/mouse aim (impossible under automation), real GPU frame rate on other machines, audio, reload/swap animations by eye, the `file://` double-click path (Chrome automation refuses it; the build is a single file with no external loads).
+- Preview images are rendered at load by a throw-away WebGL renderer (~1 s on an M4 GPU; under software GL it is slow and blocks the page). If a machine cannot make a second WebGL context the gallery cards would stay blank (no fallback image).
+- Bot never uses deployable cover or the raised deck on purpose (only if BFS routes over it). Bot still breaks cover in its way.
+- Lab glass is frosted and solid (blocks sight and bullets), not clear.
+- Weapon gallery pictures are small and dark steel on a dark card; the HUD is faintly visible behind the galleries.
+- Sniper ADS hides the view-model (scope overlay in `hud.js`); the other four have real sight lines (`ADS` table + sight parts in `viewmodel.js`). The SMG red-dot frame is chunky.
+- Snow trench: only one sandbag per trench (more made the sim too hard). Falling snow is 800 points, no collision.
+- Sound is the legacy beep set plus per-gun variants. LAN mode not ported (as planned).

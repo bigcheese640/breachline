@@ -39,7 +39,7 @@ export class Hud {
     const gap = 3 + (Math.tan(p.spread / 2) * (H / 2)) / half;
     const [t, b, l, r] = el.xh;
     t.style.transform = `translateY(${-gap - 6}px)`; b.style.transform = `translateY(${gap}px)`; l.style.transform = `translateX(${-gap - 6}px)`; r.style.transform = `translateX(${gap}px)`;
-    el.xh.forEach(i => i.style.display = scoped ? 'none' : 'block'); el.scope.style.display = scoped ? 'block' : 'none';
+    el.xh.forEach(i => i.style.display = p.ads ? 'none' : 'block'); el.scope.style.display = scoped ? 'block' : 'none';
     el.score.textContent = `YOU ${game.wins}  —  ${game.losses} RIVAL`;
     el.round.textContent = `ROUND ${game.round} / ${FIRST_TO * 2 - 1}`; el.rsub.textContent = 'VS ' + DIFFICULTIES[game.difficulty].label.toUpperCase();
     const hp = Math.max(0, Math.ceil(p.hp)); el.vit.textContent = 'VITALS ' + hp; el.vit.style.color = p.hp < 30 ? '#ff896e' : '#e7e8db';
@@ -71,7 +71,7 @@ export class Hud {
     x.clearRect(0, 0, c.width, c.height);
     for (let j = 0; j < W.H; j++) for (let i = 0; i < W.W; i++) {
       const k = j * W.W + i, kind = W.legend[W.ch[k]].kind;
-      if (kind === 'floor') { if (W.base[k] > 0.2 || W.ramp[k]) { x.fillStyle = T.platform; x.fillRect(i * n, j * n, n - 0.5, n - 0.5); } continue; }
+      if (kind === 'floor') { if (Math.abs(W.base[k]) > 0.2 || W.ramp[k]) { x.fillStyle = T.platform; x.fillRect(i * n, j * n, n - 0.5, n - 0.5); } continue; }
       x.fillStyle = kind === 'cover' ? T.cover : T.wall; x.fillRect(i * n, j * n, n - 0.5, n - 0.5);
     }
     const b = game.bot;

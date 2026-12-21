@@ -10,21 +10,27 @@ export const DIFFICULTIES = {
   elite: { label: 'Elite', aim: 0.96, shotDelay: 0.125, react: 0.2, speed: 3.0, head: 0.25, sight: 16 },
 };
 export const DIFF_IDS = Object.keys(DIFFICULTIES);
+const PISTOL_RANGE = 9; // empty main gun + target closer than this -> draw the pistol
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function makeBot(spawn, wid, diffId, rng) {
   const D = DIFFICULTIES[diffId], w = WEAPONS[wid];
-  return { x: spawn.x, y: spawn.y, z: 0, yaw: spawn.yaw, hp: 100, wid, mag: w.mag, magSize: w.mag, reload: 0,
+  return { x: spawn.x, y: spawn.y, z: 0, yaw: spawn.yaw, hp: 100, wid, cur: 'main', mag: w.mag, magSize: w.mag, pmag: WEAPONS.pistol.mag, reload: 0, reloadWhat: 'main',
     shotT: D.shotDelay * w.botDelay, hit: 0, flash: 0, reveal: 0, stepT: 0, spotted: false, phase: rng() * 6.28,
     wp: null, pathT: 0, viaCover: false, nextIsCover: false, noPath: false, idleT: 0, sees: false };
 }
 
 export function botUpdate(g, dt) {
-  const b = g.bot, p = g.player, w = WEAPONS[b.wid], D = DIFFICULTIES[g.difficulty], W = g.world;
+  const b = g.bot, p = g.player, w = WEAPONS[b.cur === 'pistol' ? 'pistol' : b.wid], D = DIFFICULTIES[g.difficulty], W = g.world;
   b.hit = Math.max(0, b.hit - dt); b.flash = Math.max(0, b.flash - dt); b.reveal = Math.max(0, b.reveal - dt); b.shotT -= dt; b.pathT -= dt;
-  if (b.reload > 0 && (b.reload -= dt) <= 0) { b.mag = b.magSize; g.emit({ type: 'sound', src: b, kind: 'botReloaded' }); }
-  const px = b.x, py = b.y, pd = Math.hypot(p.x - b.x, p.y - b.y);
+  if (b.reload > 0 && (b.reload -= dt) <= 0) {
+    if (b.reloadWhat === 'pistol') b.pmag = WEAPONS.pistol.mag; else { b.mag = b.magSize; if (b.cur === 'pistol') { b.cur = 'main'; b.shotT = Math.max(b.shotT, 0.3); } }
+    g.emit({ type: 'sound', src: b, kind: 'botReloaded' });
+  }
+  const px = b.x, py = b.y, pd0 = Math.hypot(p.x - b.x, p.y - b.y);
+  if (b.cur === 'pistol' && b.mag <= 0 && b.reload <= 0 && (!b.sees || pd0 >= PISTOL_RANGE)) botReload(g, b, 'main'); // nobody close: reload the main gun
+  const pd = Math.hypot(p.x - b.x, p.y - b.y);
   const los = W.los(b.x, b.y, b.z + EYE, p.x, p.y, p.z + EYE);
   const sees = b.sees = pd < D.sight && los;
   const inView = los && Math.abs(angle(Math.atan2(b.y - p.y, b.x - p.x) - p.yaw)) < 0.75;
@@ -79,10 +85,16 @@ function botRoute(g, speed, dt, los, pd) {
   W.step(b, (dx / d) * speed * dt, (dy / d) * speed * dt, 0.23);
 }
 
+function botReload(g, b, what) {
+  b.reload = WEAPONS[what === 'pistol' ? 'pistol' : b.wid].reload * 1.6; b.reloadWhat = what;
+  g.emit({ type: 'sound', src: b, kind: 'botReload' });
+  if (b.inView) g.toast('RIVAL RELOADING — PUSH');
+}
 function botFire(g, pd) {
-  const b = g.bot, p = g.player, w = WEAPONS[b.wid], D = DIFFICULTIES[g.difficulty], rng = g.rng;
+  const b = g.bot, p = g.player, w = WEAPONS[b.cur === 'pistol' ? 'pistol' : b.wid], D = DIFFICULTIES[g.difficulty], rng = g.rng;
   b.shotT = D.shotDelay * w.botDelay * (0.85 + rng() * 0.3);
-  b.mag--; b.flash = 0.08; b.reveal = 1.5;
+  if (b.cur === 'pistol') b.pmag--; else b.mag--;
+  b.flash = 0.08; b.reveal = 1.5;
   const range = 1 - 0.5 * clamp((pd - w.falloffStart) / (w.falloffEnd - w.falloffStart), 0, 1);
   const far = w.adsZoom >= 3 ? 1 : Math.max(0.45, 1 - 0.03 * Math.max(0, pd - 8)); // long shots are harder (not for the sniper)
   const chance = Math.max(0.05, D.aim * range * far - (p.sprint ? 0.2 : p.moving ? 0.08 : 0)); // moving targets are harder to hit
@@ -90,9 +102,10 @@ function botFire(g, pd) {
   for (let k = 0; k < w.pellets; k++) if (rng() < chance) dmg += w.damage * falloff(w, pd) * (rng() < D.head ? w.headMult : 1);
   g.emit({ type: 'sound', src: b, kind: 'botShot', hit: dmg > 0 });
   if (dmg > 0) g.hurtPlayer(b, dmg);
-  if (b.mag <= 0) {
-    b.reload = w.reload * 1.6;
-    g.emit({ type: 'sound', src: b, kind: 'botReload' });
-    if (b.inView) g.toast('RIVAL RELOADING — PUSH');
+  if (b.cur === 'main' && b.mag <= 0) {
+    if (pd < PISTOL_RANGE && b.pmag > 0) { b.cur = 'pistol'; b.shotT = 0.3; } // like a real player: swap instead of reloading under fire
+    else botReload(g, b, 'main');
+  } else if (b.cur === 'pistol' && b.pmag <= 0) {
+    if (b.mag > 0) { b.cur = 'main'; b.shotT = 0.3; } else botReload(g, b, 'pistol');
   }
 }

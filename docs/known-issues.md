@@ -1,6 +1,8 @@
 # Known issues
 
-- Difficulty balance needs real playtesting. In simulated matches a decent player beats even Veteran most of the time (same as before the polish pass): player kills in about 0.5 s, the bot needs several seconds. Likely fix: raise Veteran damage/aim or lower player damage.
-- Mouse lock doesn't work under browser automation, so mouse aiming is only checked by hand.
-- Local multiplayer API has been checked, but full two-browser multiplayer and internet play remain future work. LAN mode still always shows the rival on the minimap.
-- Graphics are intentionally lightweight retro 3D.
+- Balance comes from a scripted sim player (sees farther than the bot), so it needs a real hand playtest. Sim: Rookie 100% everywhere (target 90%+), Lab Veteran 60% (a bit easy).
+- Not checked by automation: mouse aiming / pointer lock, audio, reload and swap animations, opening `dist/index.html` by double-click, touch swipe on a touch screen.
+- Gallery previews come from a second WebGL renderer at load; on a machine that can't make one the cards stay blank (no fallback).
+- Look: gun images in the gun gallery are small and dark, SMG red-dot frame is chunky, the HUD shows faintly behind the galleries.
+- Bot doesn't use deployable cover or go for the raised deck on purpose.
+- LAN/online multiplayer not ported to 3D (`server.js` kept). Old retro game in `legacy/retro.html`.

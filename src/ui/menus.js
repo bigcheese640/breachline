@@ -1,12 +1,19 @@
-// Overlay screens: main menu, weapon pick (placeholder list, stage B turns it into a gallery), pause, match report.
+// Overlay screens: main menu, map gallery, weapon gallery, pause, match report.
 import { DIFFICULTIES, DIFF_IDS } from '../logic/bot.js';
 import { WEAPONS, MAIN_GUNS } from '../logic/weapons.js';
 import { saveSettings } from '../settings.js';
+import { MAP_LIST } from '../logic/maps/index.js';
+import { createGallery } from './gallery.js';
 
 const overlay = document.querySelector('#overlay');
 const cap = s => s[0].toUpperCase() + s.slice(1);
-export const hideOverlay = () => overlay.classList.add('hidden');
-const show = html => { overlay.innerHTML = html; overlay.classList.remove('hidden'); return overlay; };
+let cleanup = null; // tears down whatever the current screen set up (gallery key handlers, timers)
+export const hideOverlay = () => { cleanup?.(); cleanup = null; overlay.classList.add('hidden'); };
+const show = html => { cleanup?.(); cleanup = null; overlay.innerHTML = html; overlay.classList.remove('hidden'); overlay.classList.toggle('full', html.startsWith('<section class="wide"')); return overlay; };
+// Preview pictures are rendered after load (render/previews.js). Cards use <img data-prev="map:id">; setPreview fills them in whenever they arrive.
+const PREV = {};
+export function setPreview(kind, id, url) { PREV[kind + ':' + id] = url; overlay.querySelectorAll(`img[data-prev="${kind}:${id}"]`).forEach(i => { i.src = url; i.classList.add('ready'); }); }
+const img = (kind, id, alt) => `<img data-prev="${kind}:${id}" alt="${alt}" ${PREV[kind + ':' + id] ? `src="${PREV[kind + ':' + id]}" class="ready"` : ''}>`;
 const bind = (sel, fn) => { const e = overlay.querySelector(sel); if (e) e.onclick = fn; return e; };
 
 export function showMenu(S, { onStart }) {
@@ -24,25 +31,52 @@ export function showMenu(S, { onStart }) {
   bind('#start', onStart).focus();
 }
 
-// Weapon pick between rounds. Auto-picks the highlighted gun when the timer runs out. Returns a cancel function.
+// Map gallery: shown after START. Enter / click the centre card = play it (difficulty comes from the main menu).
+export function showMaps(S, { onBack, onPlay }) {
+  const startIdx = Math.max(0, MAP_LIST.findIndex(m => m.id === S.lastMap));
+  show(`<section class="wide"><div class="eyebrow">MAP SELECT</div><h2>CHOOSE YOUR MAP</h2><div id="gal"></div>
+<div class="actions"><button id="back" class="alt" aria-label="Back to main menu">&larr; BACK</button><button id="play">PLAY</button></div>
+<p class="small">Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b> (change it on the main menu) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
+  const play = overlay.querySelector('#play'), cur = i => MAP_LIST[i];
+  const label = i => { play.textContent = 'PLAY ' + cur(i).name.toUpperCase(); };
+  const g = createGallery(overlay.querySelector('#gal'), {
+    items: MAP_LIST, index: startIdx, label: 'Maps', noun: 'map', onChange: (_, i) => label(i), onSelect: m => onPlay(m),
+    render: m => `<div class="shot">${img('map', m.id, 'Preview of ' + m.name)}</div><h3>${m.name}</h3><span class="chip">${m.tag}</span><p>${m.blurb}</p><small>${m.rows[0].length} &times; ${m.rows.length} cells</small>`,
+  });
+  label(g.index);
+  const esc = e => { if (e.code === 'Escape') onBack(); };
+  addEventListener('keydown', esc);
+  cleanup = () => { g.destroy(); removeEventListener('keydown', esc); };
+  play.onclick = () => onPlay(cur(g.index)); bind('#back', onBack);
+}
+
+// Five bars per gun, all computed from the weapons table (0..1 of a sensible maximum).
+export function gunStats(w) {
+  const c = v => Math.max(0.05, Math.min(1, v)), perShot = w.damage * (w.pellets > 1 ? w.pellets * 0.6 : 1);
+  return [['Damage', c(perShot / 90)], ['Fire rate', c(1 / w.fireDelay / 15)], ['Range', c(w.falloffEnd / 40)], ['Mobility', c((w.moveMult - 0.7) / 0.5)], ['Mag size', c(w.mag / 25)]];
+}
+// Weapon gallery between rounds. Last pick pre-selected. Auto-picks the centred gun when the 10 s run out. Returns a cancel function.
 export function showPick(S, game, { onPick }) {
-  let sel = S.lastGun, t = 10, done = false;
-  const row = id => { const w = WEAPONS[id]; return `<button data-id="${id}"${id === sel ? ' class="sel"' : ''}>${w.name.toUpperCase()}<span>DMG ${w.damage}${w.pellets > 1 ? '×' + w.pellets : ''} · ${Math.round(60 / w.fireDelay)} RPM · MAG ${w.mag}</span></button>`; };
-  show(`<section class="card"><div class="eyebrow">ROUND ${game.round} · SCORE ${game.wins}–${game.losses}</div><h2>CHOOSE YOUR GUN</h2>
-<p>Pistol is always on your hip (key 2). Enter to confirm.</p><div class="picks">${MAIN_GUNS.map(row).join('')}</div><p class="small" id="pt"></p></section>`);
-  const pick = id => { if (done) return; done = true; clearInterval(iv); removeEventListener('keydown', key); S.lastGun = id; saveSettings(S); onPick(id); };
-  const mark = () => overlay.querySelectorAll('.picks button').forEach(b => b.classList.toggle('sel', b.dataset.id === sel));
-  overlay.querySelectorAll('.picks button').forEach(b => { b.onclick = () => pick(b.dataset.id); b.onmouseenter = () => { sel = b.dataset.id; mark(); }; });
-  const key = e => {
-    const i = MAIN_GUNS.indexOf(sel);
-    if (e.code === 'Enter' || e.code === 'Space') pick(sel);
-    else if (e.code === 'ArrowDown' || e.code === 'ArrowRight' || e.code === 'KeyD') { sel = MAIN_GUNS[(i + 1) % MAIN_GUNS.length]; mark(); }
-    else if (e.code === 'ArrowUp' || e.code === 'ArrowLeft' || e.code === 'KeyA') { sel = MAIN_GUNS[(i + MAIN_GUNS.length - 1) % MAIN_GUNS.length]; mark(); }
-  };
-  addEventListener('keydown', key);
-  const tick = () => { overlay.querySelector('#pt').textContent = `Auto-pick in ${t}s`; };
-  const iv = setInterval(() => { t--; if (t <= 0) pick(sel); else tick(); }, 1000); tick();
-  return () => { done = true; clearInterval(iv); removeEventListener('keydown', key); };
+  const TOTAL = 10; let t = TOTAL, done = false;
+  show(`<section class="wide"><div class="eyebrow">ROUND ${game.round} &middot; SCORE ${game.wins}&ndash;${game.losses}</div><h2>CHOOSE YOUR GUN</h2><div id="gal"></div>
+<div class="timer" role="timer"><i id="tbar"></i><span id="pt"></span></div>
+<div class="actions"><button id="lock">LOCK IN</button></div>
+<p class="small">Pistol always on your hip (2) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to lock in</p></section>`);
+  const lock = overlay.querySelector('#lock'), bar = overlay.querySelector('#tbar'), pt = overlay.querySelector('#pt');
+  const gunName = i => WEAPONS[MAIN_GUNS[i]].name.toUpperCase();
+  const finish = id => { if (done) return; done = true; clearInterval(iv); g.destroy(); S.lastGun = id; saveSettings(S); onPick(id); };
+  const g = createGallery(overlay.querySelector('#gal'), {
+    items: MAIN_GUNS.map(id => WEAPONS[id]), index: Math.max(0, MAIN_GUNS.indexOf(S.lastGun)), label: 'Guns', noun: 'gun',
+    onChange: (_, i) => { lock.textContent = 'LOCK IN ' + gunName(i); }, onSelect: w => finish(w.id),
+    render: w => `<div class="shot gun">${img('gun', w.id, 'Rendered ' + w.name)}</div><h3>${w.name}</h3><p class="role">${w.role}</p>
+<div class="bars">${gunStats(w).map(([n, v]) => `<div class="bar"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('')}</div>
+<small>${w.damage}${w.pellets > 1 ? '&times;' + w.pellets : ''} dmg &middot; ${Math.round(60 / w.fireDelay)} rpm &middot; mag ${w.mag}</small>`,
+  });
+  lock.textContent = 'LOCK IN ' + gunName(g.index); lock.onclick = () => finish(MAIN_GUNS[g.index]);
+  const tick = () => { bar.style.width = (t / TOTAL * 100) + '%'; pt.textContent = `AUTO-PICK ${gunName(g.index)} IN ${Math.max(0, Math.ceil(t))}s`; };
+  const iv = setInterval(() => { t -= 0.1; if (t <= 0) finish(MAIN_GUNS[g.index]); else tick(); }, 100); tick();
+  cleanup = () => { done = true; clearInterval(iv); g.destroy(); };
+  return () => { cleanup?.(); cleanup = null; };
 }
 
 export function showPause({ onResume, onMenu }) {

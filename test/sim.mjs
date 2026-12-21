@@ -6,7 +6,7 @@ import { MAIN_GUNS } from '../src/logic/weapons.js';
 import { EYE, World } from '../src/logic/world.js';
 import { mulberry32 } from '../src/logic/rng.js';
 
-const N = +process.argv[2] || 150, DT = 1 / 30, fails = [];
+const N = +process.argv[2] || 200, DT = 1 / 30, fails = [];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const turn = (cur, want, maxStep) => cur + Math.max(-maxStep, Math.min(maxStep, wrap(want - cur)));
 const gauss = r => (r() + r() + r() - 1.5) * 1.4;
@@ -85,36 +85,65 @@ function playMatch(def, diff, seed, stat) {
   const hi = W.los(1.5, 1.5, 1 + EYE, 8.5, 2.5, EYE), lo = W.los(1.5, 5.5, EYE, 3.5, 5.5, EYE);
   console.log(`3D LOS: platform eye sees over a crate at x=8,y=2? ${hi}; flat LOS through open floor ${lo}`);
 }
+// Stage B rules: bodies are solid, and the bot swaps to its pistol when its main gun is empty and you are close.
+{
+  const g = new Game({ mapDef: MAP_LIST[0], difficulty: 'standard', seed: 5 }); g.pick('rifle');
+  Object.assign(g.player, { x: 9.5, y: 9.5 }); Object.assign(g.bot, { x: 9.6, y: 9.5 });
+  for (let i = 0; i < 5; i++) g.separate();
+  const d = Math.hypot(g.bot.x - g.player.x, g.bot.y - g.player.y);
+  console.log(`body collision: overlapping bodies pushed apart to ${d.toFixed(2)} (min 0.46)`);
+  if (d < 0.44) fails.push('player and bot overlap');
+  const g2 = new Game({ mapDef: MAP_LIST[0], difficulty: 'standard', seed: 6 }); g2.pick('rifle');
+  Object.assign(g2.player, { x: 9.5, y: 9.5 }); Object.assign(g2.bot, { x: 12.5, y: 9.5, mag: 1, cur: 'main' }); g2.bot.shotT = 0; g2.bot.hp = 100;
+  for (let i = 0; i < 30 && g2.bot.cur === 'main'; i++) g2.update(DT, g2.input);
+  console.log(`bot with empty rifle and you 3 away: now holding ${g2.bot.cur}, reloading=${g2.bot.reload > 0}`);
+  if (g2.bot.cur !== 'pistol') fails.push('bot did not switch to pistol');
+}
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-').padStart(5);
-for (const def of MAP_LIST) {
-  console.log(`\n=== Map: ${def.name} (${N} matches per difficulty) ===`);
+const BAND = { rookie: [85, 100], standard: [55, 85], veteran: [35, 65], elite: [10, 40] }, TARGET = { rookie: '90%+', standard: '~70%', veteran: '~50%', elite: '20-30%' };
+const summary = [], gunSum = {}, t00 = Date.now();
+for (const def of MAP_LIST.filter(m => !process.env.MAPS || process.env.MAPS.split(',').includes(m.id))) { // MAPS=snow,roof to run a subset
   const W = new World(def), [s0, s1] = def.spawns, c = s => [Math.floor(s.x), Math.floor(s.y)];
+  // Structure: both spawns reach each other; three routes (waypoints on the centre column) are walkable from both spawns and not absurdly long.
   const open = W._bfs(...c(s0), ...c(s1), false), back = W._bfs(...c(s1), ...c(s0), false);
   if (!open || !back) fails.push(`${def.name}: spawns cannot reach each other`);
-  console.log(`spawn route length: ${open?.len} / ${back?.len}`);
-  const t0 = Date.now(), allGun = {}, allBot = {};
-  const targets = { rookie: '90%+', standard: '~70%', veteran: '~50%', elite: '20-30%' };
-  console.log('difficulty   match win  round win   acc   headshots/match   max bot idle(s)   target');
+  if (!def.routes || def.routes.length !== 3) fails.push(`${def.name}: needs 3 routes`);
+  const routeLens = [];
+  for (const [x, y] of def.routes || []) {
+    const a = W._bfs(...c(s0), x, y, false), b = W._bfs(x, y, ...c(s1), false), a2 = W._bfs(...c(s1), x, y, false);
+    if (!W.isOpen(x, y) || !a || !b || !a2) { fails.push(`${def.name}: route via (${x},${y}) not walkable`); routeLens.push('NONE'); continue; }
+    routeLens.push(a.len + b.len);
+    if (a.len + b.len > 2 * (open?.len || 99) + 6) fails.push(`${def.name}: route via (${x},${y}) is ${a.len + b.len} cells vs ${open.len} shortest`);
+    if (a.len !== a2.len && Math.abs(a.len - a2.len) > 1) fails.push(`${def.name}: route via (${x},${y}) unfair (${a.len} vs ${a2.len})`);
+  }
+  const ys = (def.routes || []).map(r => r[1]); if (new Set(ys).size < 3 || Math.min(Math.abs(ys[0] - ys[1]), Math.abs(ys[1] - ys[2])) < 4) fails.push(`${def.name}: routes too close together`);
+  const t0 = Date.now(), allGun = {}, row = { name: def.name, spawn: open?.len, routes: routeLens.join('/'), diffs: {} };
+  const verbose = [];
   for (const diff of DIFF_IDS) {
     const stat = { gun: {}, botGun: {}, rounds: { w: 0, n: 0 } };
-    let wins = 0, idle = 0, acc = 0, head = 0;
+    let wins = 0, idle = 0, acc = 0, head = 0, played = 0;
     for (let i = 0; i < N; i++) {
-      try { const m = playMatch(def, diff, 1000 + i * 31 + DIFF_IDS.indexOf(diff), stat); wins += m.won; idle = Math.max(idle, m.maxIdle); acc += m.acc; head += m.head; }
+      try { const m = playMatch(def, diff, 1000 + i * 31 + DIFF_IDS.indexOf(diff), stat); wins += m.won; idle = Math.max(idle, m.maxIdle); acc += m.acc; head += m.head; played++; }
       catch (e) { fails.push(`${def.name}/${diff}: exception ${e.stack}`); break; }
     }
     if (idle > 5) fails.push(`${def.name}/${diff}: bot idle ${idle.toFixed(1)}s`);
-    for (const [k, v] of Object.entries(stat.gun)) (allGun[k] ||= {})[diff] = v;
-    for (const [k, v] of Object.entries(stat.botGun)) (allBot[k] ||= {})[diff] = v;
-    console.log(`${diff.padEnd(10)} ${pct(wins, N)}     ${pct(stat.rounds.w, stat.rounds.n)}    ${pct(acc * 100, N * 100)}   ${(head / N).toFixed(1).padStart(8)}            ${idle.toFixed(1).padStart(5)}        ${targets[diff]}`);
+    const pw = played ? 100 * wins / played : 0; row.diffs[diff] = { pw, rw: stat.rounds.n ? 100 * stat.rounds.w / stat.rounds.n : 0, idle, acc: 100 * acc / Math.max(1, played) };
+    if (played && (pw < BAND[diff][0] || pw > BAND[diff][1])) fails.push(`${def.name}/${diff}: match win ${pw.toFixed(0)}% outside ${BAND[diff][0]}-${BAND[diff][1]}% (target ${TARGET[diff]})`);
+    for (const [k, v] of Object.entries(stat.gun)) { const a = (allGun[k] ||= { w: 0, n: 0 }); a.w += v.w; a.n += v.n; }
+    if (process.env.VERBOSE) verbose.push(`${def.name} ${diff}: round win ${pct(stat.rounds.w, stat.rounds.n)}, acc ${(100 * acc / Math.max(1, played)).toFixed(0)}%, head/match ${(head / Math.max(1, played)).toFixed(1)}, max idle ${idle.toFixed(1)}s, by player gun ` + MAIN_GUNS.map(g => g + ' ' + pct(stat.gun[g]?.w, stat.gun[g]?.n)).join(' '));
   }
-  for (const [title, tab] of [['Player round win rate by PLAYER gun', allGun], ['Player round win rate by BOT gun', allBot]]) {
-    console.log(`\n${title}`); console.log('gun       ' + DIFF_IDS.map(d => d.padStart(9)).join('') + '      all');
-    for (const id of MAIN_GUNS) {
-      const row = tab[id] || {}; let w = 0, n = 0;
-      console.log(id.padEnd(10) + DIFF_IDS.map(d => { const v = row[d]; if (v) { w += v.w; n += v.n; } return pct(v?.w, v?.n).padStart(9); }).join('') + pct(w, n).padStart(9) + `  (n=${n})`);
-    }
-  }
-  console.log(`(${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  row.guns = Object.fromEntries(MAIN_GUNS.map(g => [g, allGun[g] ? 100 * allGun[g].w / allGun[g].n : 0]));
+  const gv = Object.values(row.guns); if (Math.max(...gv) - Math.min(...gv) > 35) fails.push(`${def.name}: one gun clearly dominant (${MAIN_GUNS.map(g => g + ' ' + row.guns[g].toFixed(0) + '%').join(', ')})`);
+  summary.push(row); if (verbose.length) console.log(verbose.join('\n'));
 }
+const f = (v, w = 8) => (Math.round(v) + '%').padStart(w);
+console.log(`\nMATCH WIN % (you vs bot; ${N} matches per cell, ${((Date.now() - t00) / 1000).toFixed(1)} s)`);
+console.log('map'.padEnd(17) + DIFF_IDS.map(d => d.padStart(9)).join('') + '   spawn path  routes via N/mid/S');
+console.log('target'.padEnd(17) + DIFF_IDS.map(d => TARGET[d].padStart(9)).join(''));
+for (const r of summary) console.log(r.name.padEnd(17) + DIFF_IDS.map(d => f(r.diffs[d].pw, 9)).join('') + `   ${String(r.spawn).padStart(6)}      ${r.routes}`);
+console.log('\nROUND WIN % by your gun (all difficulties)');
+console.log('map'.padEnd(17) + MAIN_GUNS.map(g => g.padStart(9)).join(''));
+for (const r of summary) console.log(r.name.padEnd(17) + MAIN_GUNS.map(g => f(r.guns[g], 9)).join(''));
+console.log('\nmax bot idle (s): ' + summary.map(r => r.name + ' ' + Math.max(...DIFF_IDS.map(d => r.diffs[d].idle)).toFixed(1)).join(' | '));
 if (fails.length) { console.log('\nFAILED:\n' + fails.join('\n')); process.exit(1); }
-console.log('\nOK: no exceptions, bot never idle > 5 s, spawns reachable.');
+console.log('\nOK: no exceptions, no bot idle > 5 s, spawns and all 3 routes walkable on every map, win rates inside the bands.');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildMap } from './mapbuild.js';
+import { buildMap, themeScene } from './mapbuild.js';
 import { makeBotModel } from './botmodel.js';
 import { makeViewModel } from './viewmodel.js';
 import { Fx } from './fx.js';
@@ -13,7 +13,7 @@ export class Renderer {
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.autoClear = false;
     this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 120); this.camera.rotation.order = 'YXZ';
+    this.camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 220); this.camera.rotation.order = 'YXZ';
     this.fov = BASE_FOV; this.flashT = 0;
     this.fx = new Fx(this.scene);
     this.bot = makeBotModel(); this.bot.group.visible = false; this.scene.add(this.bot.group);
@@ -29,18 +29,11 @@ export class Renderer {
     this.camera.aspect = this.vmCam.aspect = w / h; this.camera.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix();
   }
   setMap(world, theme) {
-    if (this.mapGroup) { this.scene.remove(this.mapGroup.group); for (const l of this.lights || []) this.scene.remove(l); }
-    this.world = world; this.theme = theme; const T = theme, W = world.W, H = world.H;
-    this.scene.background = new THREE.Color(T.sky); this.scene.fog = new THREE.Fog(T.fog[0], T.fog[1], T.fog[2]);
-    const hemi = new THREE.HemisphereLight(T.ambient[0], T.ambient[1], T.ambient[2]);
-    const key = new THREE.DirectionalLight(T.key.color, T.key.intensity), c = new THREE.Vector3(W / 2, 0, H / 2), d = new THREE.Vector3(...T.key.dir).normalize();
-    key.position.copy(c).addScaledVector(d, 30); key.target.position.copy(c); key.castShadow = true;
-    const s = Math.max(W, H) * 0.75; Object.assign(key.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 70 }); key.shadow.camera.updateProjectionMatrix();
-    key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3;
-    this.lights = [hemi, key, key.target];
-    for (const l of T.lamps || []) { const p = new THREE.PointLight(l.color, l.intensity, l.distance || 12); p.position.set(l.x, l.y, l.z); this.lights.push(p); }
-    this.lights.forEach(l => this.scene.add(l));
+    if (this.mapGroup) { this.scene.remove(this.mapGroup.group); for (const l of this.lights || []) this.scene.remove(l); this.mapGroup.group.traverse(o => { o.geometry?.dispose(); }); }
+    this.world = world; this.theme = theme;
+    this.lights = themeScene(this.scene, world, theme);
     this.mapGroup = buildMap(world, theme); this.scene.add(this.mapGroup.group);
+    this.lastBot = null; this.bot.group.visible = false;
   }
   newRound() { this.mapGroup.rebuildCover(); this.fx.clear(); this.lastBot = null; }
   // Feed a game event to the visuals.

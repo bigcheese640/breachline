@@ -1,5 +1,5 @@
 // Grid world: floor heights, solid heights, ramps, collision, 3D ray march, BFS. No three.js, no DOM.
-// Map format is documented in docs/stage-a-notes.md.
+// Map format is documented in docs/build-notes.md.
 export const STEP_UP = 0.35, EYE = 1.6, MAX_DROP = 1.25;
 const DEF_LEGEND = {
   '#': { kind: 'wall', solid: 3 },
@@ -9,6 +9,7 @@ const DEF_LEGEND = {
   d: { kind: 'drum', solid: 2.2 },
 };
 const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] };
+const NEG = { m: -0.5, n: -1 }; // floor chars for trenches (m = -0.5, n = -1.0)
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class World {
@@ -26,7 +27,7 @@ export class World {
     const rampChar = [];
     for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) {
       const c = def.floors?.[y]?.[x] ?? '0', i = y * this.W + x;
-      if (DIRS[c]) rampChar[i] = c; else this.base[i] = (+c || 0) * 0.5;
+      if (DIRS[c]) rampChar[i] = c; else this.base[i] = NEG[c] ?? (+c || 0) * 0.5;
     }
     for (let i = 0; i < n; i++) if (rampChar[i]) { // resolve each ramp chain: low end, high end, length
       const c = rampChar[i], [dx, dy] = DIRS[c], x = i % this.W, y = (i / this.W) | 0;
@@ -72,9 +73,14 @@ export class World {
     if (!this.blocked(e.x + dx, e.y, r, e.z)) e.x += dx;
     if (!this.blocked(e.x, e.y + dy, r, e.z)) e.y += dy;
   }
-  settle(e, dt) { // walk up ramps instantly, fall down at a fixed speed
+  settle(e, dt) { // walk up ramps instantly, fall down at a fixed speed (but never below what the body's corners overlap, or it would be stuck inside a ramp)
     const f = this.floorAt(e.x, e.y);
-    e.z = f >= e.z ? f : Math.max(f, e.z - 8 * dt);
+    let low = f;
+    for (let k = 0; k < 4; k++) {
+      const cx = e.x + (k & 1 ? 0.19 : -0.19), cy = e.y + (k & 2 ? 0.19 : -0.19);
+      if (this.inb(Math.floor(cx), Math.floor(cy))) low = Math.max(low, this.floorAt(cx, cy) - STEP_UP * 0.9);
+    }
+    e.z = f >= e.z ? f : Math.max(low, e.z - 8 * dt);
   }
   // 3D ray march in 0.05 steps against floor + solid heights. kind: 'solid' | 'floor' | 'wall'(edge of map) | null (clear)
   march(ox, oy, oz, dx, dy, dz, max) {
@@ -113,9 +119,13 @@ export class World {
     if (!this.inb(bx, by)) return false;
     const j = by * this.W + bx;
     if (this.solid[j] > 0 && !(coverOk && this.isCover(bx, by))) return false;
-    const ex = (ax + bx) / 2 + 0.5, ey = (ay + by) / 2 + 0.5;
-    const fa = this.floorCell(ay * this.W + ax, ex, ey), fb = this.floorCell(j, ex, ey);
-    return fb - fa <= STEP_UP && fa - fb <= MAX_DROP;
+    const ex = (ax + bx) / 2 + 0.5, ey = (ay + by) / 2 + 0.5, i = ay * this.W + ax;
+    // Check both ends of the shared edge, inset by the body radius: a ramp entered from its side is steeper there than at the middle.
+    for (const o of [0.23, 0.77]) {
+      const x = ax === bx ? ax + o : ex, y = ay === by ? ay + o : ey, fa = this.floorCell(i, x, y), fb = this.floorCell(j, x, y);
+      if (fb - fa > STEP_UP || fa - fb > MAX_DROP) return false;
+    }
+    return true;
   }
   // BFS. Returns { first: [cx,cy] centre of the first cell to walk to, len } or null. Tries open cells first, then through cover.
   path(sx, sy, tx, ty) {

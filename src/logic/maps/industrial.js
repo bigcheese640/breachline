@@ -15,6 +15,7 @@ export const industrial = {
   tag: 'Medium arena · 3 routes',
   rows: half.map((r, y) => mirror(r, y === 0 || y === 18 ? '#' : [2, 5, 13, 16].includes(y) ? 'b' : '.')),
   floors: halfFloors.map(r => mirror(r, '0')),
+  routes: [[9, 1], [9, 9], [9, 17]],
   legend: {}, // per-map overrides of the default cell types
   spawns: [{ x: 1.5, y: 8.5, yaw: 0 }, { x: 17.5, y: 8.5, yaw: Math.PI }],
   theme: {
