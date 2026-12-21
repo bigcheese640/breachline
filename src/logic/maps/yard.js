@@ -14,7 +14,7 @@ export const yard = quarterMap({
     '#....b.....',
   ],
   mid: '#...b....',
-  botAim: 0.9,
+  botAim: 0.82, // retuned after the new guns
   routeYs: [1, 8, 15],
   legend: {
     R: { kind: 'carriage', look: 'container', solid: 2.8, colors: [0x8a2f2a] },

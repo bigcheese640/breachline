@@ -1,6 +1,6 @@
 // Overlay screens: main menu, map gallery, weapon gallery, pause, match report.
 import { DIFFICULTIES, DIFF_IDS } from '../logic/bot.js';
-import { WEAPONS, MAIN_GUNS } from '../logic/weapons.js';
+import { WEAPONS, MAIN_GUNS, SIDEARMS } from '../logic/weapons.js';
 import { saveSettings, GFX_IDS } from '../settings.js';
 import { MAP_LIST } from '../logic/maps/index.js';
 import { createGallery } from './gallery.js';
@@ -65,11 +65,11 @@ export function showPick(S, game, { onPick }) {
   const TOTAL = 10; let t = TOTAL, done = false;
   show(`<section class="wide"><div class="eyebrow">ROUND ${game.round} &middot; SCORE ${game.wins}&ndash;${game.losses}</div><h2>CHOOSE YOUR GUN</h2><div id="gal"></div>
 <div class="timer" role="timer"><i id="tbar"></i><span id="pt"></span></div>
-<div class="actions"><button id="lock">LOCK IN</button></div>
-<p class="small">Pistol always on your hip (2) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to lock in</p></section>`);
+<div class="actions"><button id="side" class="alt"></button><button id="lock">LOCK IN</button></div>
+<p class="small">Sidearm on your hip (2) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to lock in</p></section>`);
   const lock = overlay.querySelector('#lock'), bar = overlay.querySelector('#tbar'), pt = overlay.querySelector('#pt');
   const gunName = i => WEAPONS[MAIN_GUNS[i]].name.toUpperCase();
-  const finish = id => { if (done) return; done = true; clearInterval(iv); g.destroy(); S.lastGun = id; saveSettings(S); onPick(id); };
+  const finish = id => { if (done) return; done = true; clearInterval(iv); g.destroy(); S.lastGun = id; saveSettings(S); onPick(id, S.lastSide); };
   const g = createGallery(overlay.querySelector('#gal'), {
     items: MAIN_GUNS.map(id => WEAPONS[id]), index: Math.max(0, MAIN_GUNS.indexOf(S.lastGun)), label: 'Guns', noun: 'gun',
     onChange: (_, i) => { lock.textContent = 'LOCK IN ' + gunName(i); }, onSelect: w => finish(w.id),
@@ -77,6 +77,8 @@ export function showPick(S, game, { onPick }) {
 <div class="bars">${gunStats(w).map(([n, v]) => `<div class="bar"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('')}</div>
 <small>${w.damage}${w.pellets > 1 ? '&times;' + w.pellets : ''} dmg &middot; ${Math.round(60 / w.fireDelay)} rpm &middot; mag ${w.mag}</small>`,
   });
+  const side = overlay.querySelector('#side'), sideTxt = () => { side.textContent = 'SIDEARM: ' + WEAPONS[S.lastSide].name.toUpperCase(); };
+  side.onclick = () => { S.lastSide = SIDEARMS[(SIDEARMS.indexOf(S.lastSide) + 1) % SIDEARMS.length]; saveSettings(S); sideTxt(); }; sideTxt();
   lock.textContent = 'LOCK IN ' + gunName(g.index); lock.onclick = () => finish(MAIN_GUNS[g.index]);
   const tick = () => { bar.style.width = (t / TOTAL * 100) + '%'; pt.textContent = `AUTO-PICK ${gunName(g.index)} IN ${Math.max(0, Math.ceil(t))}s`; };
   const iv = setInterval(() => { t -= 0.1; if (t <= 0) finish(MAIN_GUNS[g.index]); else tick(); }, 100); tick();

@@ -19,7 +19,7 @@ export const jungle = quarterMap({
     '0000000222', '00000>>222', '00000>>222',
   ],
   fmid: '0000vv222',
-  botAim: 0.97,
+  botAim: 0.85, // retuned after the new guns
   routeYs: [1, 8, 15],
   legend: {
     R: { kind: 'ruin', solid: 2.4 },

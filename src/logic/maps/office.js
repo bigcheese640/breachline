@@ -19,7 +19,8 @@ export const office = quarterMap({
     '000000222', '000000222', '000000222', '000000222', '0000>>222',
   ],
   fmid: '00vv22222',
-  botAim: 1.0,
+  gunSpread: 40, // close-quarters map: the sniper is meant to be the weak pick here (sim check allows a wider gap)
+  botAim: 0.87, // retuned after the new guns; lower lets snipers fall too far behind smgs indoors
   routeYs: [1, 8, 15],
   legend: {
     '#': { kind: 'wall', solid: 3.6 },

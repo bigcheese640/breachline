@@ -14,7 +14,7 @@ export const desert = quarterMap({
     '#..w..S...',
   ],
   mid: '#..b...b.',
-  botAim: 0.75,
+  botAim: 0.7, // retuned after the 4 new guns joined the bot pool
   routeYs: [1, 8, 15],
   legend: {
     S: { kind: 'stall', look: 'stall', solid: 2.2 },
