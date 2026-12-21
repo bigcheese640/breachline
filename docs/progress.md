@@ -18,3 +18,4 @@
 - 21 Dec: Online 1v1 by room code (PeerJS, no server): ONLINE menu, HOST/JOIN, gun pick per round, first to 3, rematch. `src/logic/netsync.js` (pure) + `src/net.js` (transport) + `test/net.mjs`. Checked with two real tabs + the built file.
 - 21 Dec guns branch: +4 guns (burst rifle, marksman, LMG = main; revolver = sidearm choice on the pick screen, `lastSide` setting). Sim tables retuned with the new bot-gun pool; see decisions.
 - 21 Dec: merged online 1v1 (room codes via PeerJS), 4 maps (Desert Market, Train Yard, Office Tower, Jungle Temple) and 4 guns (Burst, Marksman, LMG, Revolver sidearm). Full npm test PASS on 9 maps x 7 guns, NET TEST OK, build 746 KB, two-tab online round checked (position sync, kill, score).
+- Live at https://bigcheese640.github.io/breachline/ (GitHub Pages, rebuilt by .github/workflows/pages.yml on every push to master).
