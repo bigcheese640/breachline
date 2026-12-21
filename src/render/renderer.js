@@ -93,7 +93,7 @@ export class Renderer {
       const m = this.bot, lb = this._lb, fresh = !this.lastBot, moved = fresh ? 0 : Math.hypot(b.x - lb.x, b.y - lb.y); lb.x = b.x; lb.y = b.y; this.lastBot = lb;
       if (m.fall && b.hp > 0) m.fall = 0;
       const want = -b.yaw; this.botYaw = fresh ? want : this.botYaw + wrapA(want - this.botYaw) * Math.min(1, dt * 14);
-      m.group.position.set(b.x, b.z, b.y); m.group.rotation.y = this.botYaw; m.update(b, moved, dt);
+      m.group.position.set(b.x, b.z, b.y); m.group.rotation.y = this.botYaw; m.update(b, moved, dt, game.world.march(b.x, b.y, b.z + 1.18, Math.cos(this.botYaw), -Math.sin(this.botYaw), 0, 1.2).t);
       m.blob.visible = b.hp > 0; m.blob.position.set(b.x, b.z + 0.03, b.y);
     } else { this.bot.group.visible = false; this.bot.blob.visible = false; }
     this.mapGroup.updateDebris(dt); this.fx.update(dt);

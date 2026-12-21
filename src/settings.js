@@ -15,7 +15,8 @@ export function loadSettings() {
     lastMap: Object.hasOwn(MAPS, raw.lastMap) ? raw.lastMap : 'industrial',
     // Graphics default: Retina/high-density screens start on Medium (half the pixels to shade), ordinary screens on High.
     gfx: GFX_IDS.includes(raw.gfx) ? raw.gfx : (devicePixelRatio > 1.5 ? 'medium' : 'high'),
+    tips: raw.tips !== false, // on for a first launch (nothing saved yet)
     record,
   };
 }
-export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, lastGun: s.lastGun, lastMap: s.lastMap, gfx: s.gfx, record: s.record })); } catch { /* ignore */ } }
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, lastGun: s.lastGun, lastMap: s.lastMap, gfx: s.gfx, tips: s.tips, record: s.record })); } catch { /* ignore */ } }

@@ -4,10 +4,10 @@ import { EYE, BOT_R } from './world.js';
 
 // shotDelay = seconds between shots for a rifle-speed gun (scaled by weapon.botDelay). Tuned with `npm test`.
 export const DIFFICULTIES = {
-  rookie: { label: 'Rookie', aim: 0.88, shotDelay: 0.22, react: 0.5, speed: 1.9, head: 0.04, sight: 24 },
-  standard: { label: 'Standard', aim: 0.87, shotDelay: 0.15, react: 0.32, speed: 2.4, head: 0.1, sight: 16 },
-  veteran: { label: 'Veteran', aim: 0.92, shotDelay: 0.135, react: 0.25, speed: 2.8, head: 0.15, sight: 16 },
-  elite: { label: 'Elite', aim: 0.95, shotDelay: 0.105, react: 0.2, speed: 3.0, head: 0.25, sight: 16 },
+  rookie: { label: 'Rookie', aim: 0.5, shotDelay: 0.28, react: 0.75, speed: 1.9, head: 0.04, sight: 24 },
+  standard: { label: 'Standard', aim: 0.71, shotDelay: 0.2, react: 0.55, speed: 2.4, head: 0.1, sight: 16 },
+  veteran: { label: 'Veteran', aim: 0.77, shotDelay: 0.17, react: 0.42, speed: 2.8, head: 0.15, sight: 16 },
+  elite: { label: 'Elite', aim: 0.8, shotDelay: 0.13, react: 0.36, speed: 3.0, head: 0.25, sight: 16 },
 };
 export const DIFF_IDS = Object.keys(DIFFICULTIES);
 const PISTOL_RANGE = 9; // empty main gun + target closer than this -> draw the pistol

@@ -24,11 +24,13 @@ export function showMenu(S, { onStart, onGfx }) {
 <button id="start">START</button>
 <div class="settings"><label>Difficulty <select id="difficulty">${DIFF_IDS.map(d => `<option value="${d}"${d === S.difficulty ? ' selected' : ''}>${DIFFICULTIES[d].label}</option>`).join('')}</select></label>
 <label>Graphics <select id="gfx" aria-label="Graphics quality (reloads the page)">${GFX_IDS.map(g => `<option value="${g}"${g === S.gfx ? ' selected' : ''}>${cap(g)}</option>`).join('')}</select></label>
+<label>Tips <input id="tips" type="checkbox"${S.tips ? ' checked' : ''} aria-label="Show how-to-play tips during the next match"></label>
 <label>Mouse <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="${S.sens}"><output id="sensOut">${S.sens.toFixed(2)}</output></label></div>
 <p class="small">First to three round wins${rec ? ' · Record: ' + rec : ''}</p></section>`);
   const sel = overlay.querySelector('#difficulty'), sens = overlay.querySelector('#sens');
   sel.onchange = () => { S.difficulty = sel.value; saveSettings(S); };
   overlay.querySelector('#gfx').onchange = e => { S.gfx = e.target.value; saveSettings(S); onGfx?.(); }; // antialias can only change with a new WebGL context, so the page reloads
+  overlay.querySelector('#tips').onchange = e => { S.tips = e.target.checked; saveSettings(S); };
   sens.oninput = () => { S.sens = +sens.value; overlay.querySelector('#sensOut').textContent = S.sens.toFixed(2); saveSettings(S); };
   bind('#start', onStart).focus();
 }

@@ -9,9 +9,9 @@
 - Flicker was fixed from the code (z-fight offsets, static shadows, smoothing), but flicker cannot be seen in still screenshots or measured by the sim: needs a hand playtest on all five maps. Gun tip still pokes ~0.3 into a crate when the bot stands pressed against it facing it.
 - Headless benchmark still shows occasional 100-500 ms frames (also on Low); cause not pinned down.
 - Graphics change reloads the page (antialias is fixed at context creation).
-- Balance (sim, 200 matches, rookie/standard/veteran/elite win %, after the 21 Dec second-review fixes): Industrial 88/68/50/28, Docks 95/69/45/16, Snow 95/68/58/22 (`botAim: 0.95`), Rooftops 89/66/50/15 (`botAim: 0.88`), Lab 96/62/48/30. Rookie is now ~90%.
-- Rooftops "no dominant gun" check passes by a hair (rifle 71 vs shotgun 36 = spread 35, limit 35); any bot/gun change there can tip it. The sim has noise of about +-3 points per cell.
+- Balance (sim, 200 matches, human-pitched sim player, rookie/standard/veteran/elite win %, 21 Dec playtest retune): Industrial 100/77/38/21, Docks 100/76/42/15 (`botAim 1.22`), Snow 99/74/62/25 (`0.95`), Rooftops 98/63/50/17 (`0.75`), Lab 100/81/55/13 (`0.92`). Sniper is the weakest gun for the sim player (38-45% rounds). Noise about +-3 points per cell.
 - Bot hit chance is a dice roll, not a real aim direction.
-- Bot's gun can poke into a crate/wall when it stands against it (sniper longest, ~0.7 past the body). Visual only.
 - Shot origin is the eye (`p.z + EYE`), the camera also has a small walking bob and a smoothed height on ramps, so the shot starts up to ~0.03-0.2 off the camera centre (parallel, not angular).
 - The bot's cover shots do a fixed 26 damage whatever gun it holds (but cost a bullet).
+
+- Snow's sandbag/bunker blocks (`B`, solid 2.6) are taller than the player, so Snow feels boxed-in despite its "long sightlines" blurb (seen in the 21 Dec playtest). Not changed yet; lowering them would need a retune.

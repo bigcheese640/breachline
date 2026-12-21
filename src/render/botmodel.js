@@ -27,7 +27,7 @@ export function makeBotModel() {
   blob.rotation.x = -Math.PI / 2; blob.renderOrder = 1; blob.visible = false;
   return {
     group: g, blob, flash, gunWorld: new THREE.Vector3(),
-    update(bot, moved, dt, t) {
+    update(bot, moved, dt, free = 9) { // free = open distance in front of the bot at gun height
       g.visible = true;
       // walk cycle driven by distance moved
       this.phase = (this.phase || 0) + moved * 5;
@@ -38,6 +38,9 @@ export function makeBotModel() {
       g.rotation.z = this.fall * -1.5; g.position.y += this.fall * 0.25; // renderer set y to the bot's floor height this frame
       const f = bot.hit > 0 ? 1 : 0; if (f !== this.lastF) { this.lastF = f; for (const m of mats) m.emissive.setRGB(f * 0.9, f * 0.1, f * 0.1); }
       const gid = bot.cur === 'pistol' ? 'pistol' : bot.wid; if (gid !== this.gid) { if (guns[this.gid]) guns[this.gid].visible = false; this.gid = gid; guns[gid].visible = true; flash.position.x = guns[gid].userData.muzzle; }
+      // pressed against a wall: tip the gun up so the barrel stays out of it (shoulder pivot at x 0.2, 0.06 margin)
+      const mz = guns[gid].userData.muzzle, tilt = Math.acos(Math.min(1, Math.max(0, (free - 0.26) / mz)));
+      this.tilt = (this.tilt || 0) + (Math.min(1.3, tilt) - (this.tilt || 0)) * Math.min(1, dt * 12); gun.rotation.z = this.tilt;
       flash.visible = bot.flash > 0; if (flash.visible) flash.rotation.x = Math.random() * 6;
     },
     gunPos() { return flash.getWorldPosition(this.gunWorld); }, // tracers start at the muzzle

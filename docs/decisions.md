@@ -11,3 +11,4 @@
 - LAN mode not ported to 3D yet; `legacy/server.cjs` and the retro game (`legacy/retro.html`) are kept.
 - Full spec: `docs/plan-3d.md`.
 - 2026-12-21: new maps are written as one mirrored quarter (`maps/util.js`) so they are fair by construction; balance is tuned by changing layouts (cover placement), never by special-casing the bot. Lab glass is frosted + solid. Map/gun previews are rendered in code at load (no image files).
+- 2026-12-21 (after playtest): the sim's scripted player is pitched at an ordinary human, not a good one, and the win-rate bands are measured against it. Per-map `botAim` is the accepted knob for map-to-map balance (Docks 1.22, Snow 0.95, Rooftops 0.75, Lab 0.92); layout changes on Rooftops made the bot stronger. Tutorial = tips during the first match (shown once each, on by default, turned off after the first finished match), not a separate training mode.

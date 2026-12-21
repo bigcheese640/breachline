@@ -2,6 +2,7 @@
 import { quarterMap } from './util.js';
 export const docks = quarterMap({
   id: 'docks', name: 'Night Docks', blurb: 'Container yard under floodlights. Stacked boxes make tall walls, lanes run along both quays.', tag: 'Medium · Tall cover',
+  botAim: 1.22, // tall walls and long lanes give you more free shots than other maps: the bot aims a bit better here (keeps win rates in line)
   q: [
     '##########',
     '#.........',

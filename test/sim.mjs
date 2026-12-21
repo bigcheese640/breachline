@@ -10,17 +10,19 @@ const N = +process.argv[2] || 200, DT = 1 / 30, fails = [];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const turn = (cur, want, maxStep) => cur + Math.max(-maxStep, Math.min(maxStep, wrap(want - cur)));
 const gauss = r => (r() + r() + r() - 1.5) * 1.4;
+// The scripted player is pitched at an ordinary human (a playtest at the old, sharper settings lost 0-3 on Standard): slower to react, shakier aim, slower to turn.
+const HUMAN = { react: 0.55, reactVar: 0.3, aimErr: 0.07, turn: 6 };
 
-function newBrain(r) { return { seen: 0, react: 0.3 + (r() - 0.5) * 0.16, ex: 0, ey: 0, errT: 0, strafe: 1, strafeT: 0, head: false, wasVis: false, par: 0, wp: null, wpT: 0 }; }
+function newBrain(r) { return { seen: 0, react: HUMAN.react + (r() - 0.5) * HUMAN.reactVar, ex: 0, ey: 0, errT: 0, strafe: 1, strafeT: 0, head: false, wasVis: false, par: 0, wp: null, wpT: 0 }; }
 
 function brain(g, B, r) { // fills and returns the input for this tick
   const p = g.player, b = g.bot, W = g.world, w = g.weapon, inp = g.input;
   inp.reload = inp.deploy = false; inp.slot = null; inp.sprint = false; inp.ads = false; inp.f = inp.s = 0;
   const d = Math.hypot(b.x - p.x, b.y - p.y);
   const vis = d < 30 && W.los(p.x, p.y, p.z + EYE, b.x, b.y, b.z + 1.3);
-  if (vis && !B.wasVis) { B.seen = 0; B.react = 0.3 + (r() - 0.5) * 0.16; B.head = r() < 0.25; }
+  if (vis && !B.wasVis) { B.seen = 0; B.react = HUMAN.react + (r() - 0.5) * HUMAN.reactVar; B.head = r() < 0.25; }
   B.wasVis = vis; if (vis) B.seen += DT;
-  B.errT -= DT; if (B.errT <= 0) { B.errT = 0.3; B.ex = gauss(r) * 0.035; B.ey = gauss(r) * 0.035; }
+  B.errT -= DT; if (B.errT <= 0) { B.errT = 0.3; B.ex = gauss(r) * HUMAN.aimErr; B.ey = gauss(r) * HUMAN.aimErr; }
   B.strafeT -= DT; if (B.strafeT <= 0) { B.strafeT = 0.6 + r() * 0.7; B.strafe = r() < 0.5 ? 1 : -1; }
   B.par ^= 1;
   const gun = g.gun, pref = { rifle: 7, smg: 4.5, shotgun: 2.2, sniper: 13, pistol: 6 }[w.id];
@@ -28,9 +30,9 @@ function brain(g, B, r) { // fills and returns the input for this tick
   if (B.wpT <= 0 || !B.wp) { B.wp = W.path(p.x, p.y, b.x, b.y); B.wpT = 0.25; }
   if (vis && B.seen >= B.react) {
     const toBot = Math.atan2(b.y - p.y, b.x - p.x), dz = b.z + (B.head ? 1.62 : 1.15) - (p.z + EYE);
-    p.yaw = turn(p.yaw, toBot + B.ex, 14 * DT);
-    p.pitch = turn(p.pitch, Math.atan2(dz, d) + B.ey, 10 * DT);
-    const aimed = Math.abs(wrap(p.yaw - toBot)) < 0.05;
+    p.yaw = turn(p.yaw, toBot + B.ex, HUMAN.turn * DT);
+    p.pitch = turn(p.pitch, Math.atan2(dz, d) + B.ey, HUMAN.turn * 0.7 * DT);
+    const aimed = Math.abs(wrap(p.yaw - toBot)) < 0.08;
     if (gun.ammo === 0 && p.cur === 'main' && p.guns.pistol.ammo > 0) inp.slot = 'pistol';
     inp.ads = w.adsZoom >= 2.5 ? d > 5 : (w.id === 'rifle' && d > 10);
     const reach = { shotgun: 9, smg: 13 }[w.id] || 40, close = (w.id === 'shotgun' || w.id === 'smg') && d > pref + 3;

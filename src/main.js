@@ -3,6 +3,7 @@ import { Game } from './logic/game.js';
 import { MAP_LIST, MAPS } from './logic/maps/index.js';
 import { Renderer } from './render/renderer.js';
 import { Hud } from './ui/hud.js';
+import { Tips } from './ui/tips.js';
 import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, hideOverlay, setPreview } from './ui/menus.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS } from './logic/weapons.js';
@@ -14,7 +15,7 @@ if (import.meta.env.DEV) { const q = new URLSearchParams(location.search).get('g
 const mapDef = MAPS[S.lastMap] || MAP_LIST[0];
 const game = new Game({ mapDef, difficulty: S.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
 const renderer = new Renderer(canvas, S.gfx); renderer.setMap(game.world, mapDef.theme);
-const hud = new Hud(document.querySelector('#hud'));
+const hud = new Hud(document.querySelector('#hud')), tips = new Tips(document.querySelector('#hud'));
 let state = 'menu', last = 0, cancelPick = null, holdT = 0; // menu | pick | hold (round built, waiting for the click that gives mouse lock) | playing | paused | report
 const keys = {}, mouse = { fire: false, ads: false };
 
@@ -23,7 +24,7 @@ function toMenu() { cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.f
 function startMatch(map = game.mapDef) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
   if (map.id !== game.mapDef.id) { game.loadMap(map, S.difficulty); renderer.setMap(game.world, map.theme); } else game.newMatch(S.difficulty);
-  hud.show(true); hud.reset(); enterPick();
+  hud.show(true); hud.reset(); tips.reset(); enterPick();
 }
 function enterPick() {
   state = 'pick'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
@@ -42,7 +43,7 @@ function pause() {
 }
 function endMatch() {
   state = 'report'; document.exitPointerLock?.(); hud.show(false);
-  const won = game.wins >= 3, r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); won ? r.w++ : r.l++; saveSettings(S);
+  const won = game.wins >= 3, r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); won ? r.w++ : r.l++; S.tips = false; saveSettings(S); // tips are for the first match only
   showReport(game, { onAgain: () => { startMatch(); }, onMenu: toMenu });
 }
 
@@ -98,7 +99,7 @@ function frame(t) {
   } else if (state === 'menu') game.player.yaw += dt * 0.08; // slow idle pan behind the menu
   renderer.vm.root.parent.visible = state === 'playing' || state === 'paused' || state === 'hold';
   renderer.frame(game, dt);
-  if (state !== 'menu') hud.update(game, dt, renderer.fov);
+  if (state !== 'menu') { hud.update(game, dt, renderer.fov); tips.update(game, state === 'playing' ? dt : 0, S.tips); }
   requestAnimationFrame(frame);
 }
 toMenu(); requestAnimationFrame(frame);

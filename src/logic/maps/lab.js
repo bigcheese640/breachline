@@ -2,6 +2,7 @@
 import { quarterMap } from './util.js';
 export const lab = quarterMap({
   id: 'lab', name: 'Underground Lab', blurb: 'Bright corridors and frosted glass. Doors are tight, fights are close.', tag: 'Close range',
+  botAim: 0.92, // close fights favour the bot's quick reactions: it aims a bit worse here
   q: [
     '#########',
     '#........',
