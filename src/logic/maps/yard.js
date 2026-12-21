@@ -14,7 +14,8 @@ export const yard = quarterMap({
     '#....b.....',
   ],
   mid: '#...b....',
-  botAim: 0.82, // retuned after the new guns
+  gunSpread: 40, // long open lanes: the shotgun is meant to be the weak pick here (sim check allows a wider gap)
+  botAim: 0.88, // retuned after the new guns and bot bursts
   routeYs: [1, 8, 15],
   legend: {
     R: { kind: 'carriage', look: 'container', solid: 2.8, colors: [0x8a2f2a] },

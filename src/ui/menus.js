@@ -92,8 +92,8 @@ export function showPause({ onResume, onMenu, online = false }) {
 }
 
 // Shown when a round is ready but the browser has not given us the mouse (auto-picked gun: no click happened). The game stays frozen until onGo.
-export function showDeploy({ onGo }) {
-  show(`<section class="card"><div class="eyebrow">ROUND READY</div><h2>CLICK TO DEPLOY</h2><p>Click the button (or press Enter) to lock the mouse and start the round. The rival is waiting.</p><button id="go">CLICK TO DEPLOY</button></section>`);
+export function showDeploy({ onGo, online = false }) {
+  show(`<section class="card"><div class="eyebrow">ROUND READY</div><h2>CLICK TO DEPLOY</h2><p>Click the button (or press Enter) to lock the mouse and start the round. ${online ? 'Your friend may already be moving, so be quick.' : 'The rival is waiting.'}</p><button id="go">CLICK TO DEPLOY</button></section>`);
   bind('#go', onGo).focus();
 }
 

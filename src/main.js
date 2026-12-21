@@ -41,7 +41,7 @@ function enterPick() {
 function go() { clearTimeout(holdT); if (state !== 'hold') return; state = 'playing'; hideOverlay(); requestLock(); }
 function hold() {
   state = 'hold'; mouse.fire = mouse.ads = false; hideOverlay(); requestLock();
-  holdT = setTimeout(() => { if (state !== 'hold') return; if (document.pointerLockElement === canvas) go(); else showDeploy({ onGo: go }); }, 200);
+  holdT = setTimeout(() => { if (state !== 'hold') return; if (document.pointerLockElement === canvas) go(); else showDeploy({ onGo: go, online: !!online }); }, 200);
 }
 function pause() {
   if (state !== 'playing') return;

@@ -75,6 +75,7 @@ const BUILD = {
 
 // Where each gun sits in view when aiming: y = minus the sight line height, z puts the rear sight about 0.3 in front of the eye.
 const ADS = { rifle: { y: 0.098, z: -0.3 }, smg: { y: 0.112, z: -0.33 }, shotgun: { y: 0.066, z: -0.47 }, pistol: { y: 0.07, z: -0.36 }, sniper: { y: 0.1, z: -0.2 }, burst: { y: 0.1, z: -0.3 }, marksman: { y: 0.09, z: -0.28 }, lmg: { y: 0.12, z: -0.3 }, revolver: { y: 0.09, z: -0.36 } };
+const HIP = { lmg: { x: 0.05, y: -0.05 } }; // bulky guns sit lower and wider at the hip so they don't cover the screen
 // Just the gun (no hands), for the weapon gallery pictures.
 export function gunModel(id) { const g = new THREE.Group(); BUILD[id](g); return g; }
 
@@ -103,8 +104,8 @@ export function makeViewModel() {
       const rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / w.reload) * Math.PI) : 0; // 0 -> 1 -> 0 over the reload
       const sw = p.swapT > 0 ? Math.sin((p.swapT / w.swapTime) * Math.PI / 2) : 0; // gun rises from below
       const sprintTilt = p.sprint ? 0.35 : 0;
-      const A = ADS[w.id], k = st.ads, bobX = Math.sin(st.bob * 0.5) * 0.012 * moving * a, bobY = Math.abs(Math.cos(st.bob * 0.5)) * 0.014 * moving * a;
-      g.position.set(0.2 * (1 - k) + bobX, -0.19 * (1 - k) - A.y * k + bobY - rl * 0.16 - sw * 0.3 - (p.sprint ? 0.04 : 0), -0.4 * (1 - k) + A.z * k + st.kick * 0.06);
+      const A = ADS[w.id], H = HIP[w.id] || { x: 0, y: 0 }, k = st.ads, bobX = Math.sin(st.bob * 0.5) * 0.012 * moving * a, bobY = Math.abs(Math.cos(st.bob * 0.5)) * 0.014 * moving * a;
+      g.position.set((0.2 + H.x) * (1 - k) + bobX, (-0.19 + H.y) * (1 - k) - A.y * k + bobY - rl * 0.16 - sw * 0.3 - (p.sprint ? 0.04 : 0), -0.4 * (1 - k) + A.z * k + st.kick * 0.06);
       g.scale.x = 1 - 0.28 * k; // slimmer gun when aiming so the sights are not buried in the receiver
       g.rotation.set(st.kick * 0.05 + rl * 0.9 + sw * 0.6 - sprintTilt * 0.3, -sprintTilt * 0.6 + rl * 0.3, rl * -0.5 + Math.sin(st.bob * 0.5) * 0.01 * moving);
       flash.visible = flashT > 0 && !(w.id === 'sniper' && st.ads > 0.5);

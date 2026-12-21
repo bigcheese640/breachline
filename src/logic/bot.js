@@ -24,7 +24,7 @@ export function makeBot(spawn, wid, diffId, rng) {
 
 export function botUpdate(g, dt) {
   const b = g.bot, p = g.player, w = WEAPONS[b.cur === 'pistol' ? 'pistol' : b.wid], D = DIFFICULTIES[g.difficulty], W = g.world;
-  b.hit = Math.max(0, b.hit - dt); b.flash = Math.max(0, b.flash - dt); b.reveal = Math.max(0, b.reveal - dt); b.shotT -= dt; b.pathT -= dt; b.unstick = Math.max(0, b.unstick - dt);
+  b.hit = Math.max(0, b.hit - dt); b.flash = Math.max(0, b.flash - dt); b.reveal = Math.max(0, b.reveal - dt); b.shotT -= dt; b.bloom = Math.max(0, (b.bloom || 0) - dt * 0.5); b.pathT -= dt; b.unstick = Math.max(0, b.unstick - dt);
   if (b.reload > 0 && (b.reload -= dt) <= 0) {
     if (b.reloadWhat === 'pistol') { const n = Math.min(WEAPONS.pistol.mag - b.pmag, b.pres); b.pmag += n; b.pres -= n; }
     else if (b.reloadWhat === 'scrounge') { b.pmag = WEAPONS.pistol.mag; b.cur = 'pistol'; } // completely dry: finds one pistol magazine on the floor, then fights on with that
@@ -136,6 +136,7 @@ function botRoute(g, speed, dt, los, pd) {
 }
 
 function botReload(g, b, what) {
+  b.burstLeft = 0;
   b.reload = what === 'scrounge' ? 4 : WEAPONS[what === 'pistol' ? 'pistol' : b.wid].reload * 1.6; b.reloadWhat = what;
   g.emit({ type: 'sound', src: b, kind: 'botReload' });
   if (b.inView) g.toast('RIVAL RELOADING — PUSH');
@@ -143,11 +144,16 @@ function botReload(g, b, what) {
 function botFire(g, pd) {
   const b = g.bot, p = g.player, w = WEAPONS[b.cur === 'pistol' ? 'pistol' : b.wid], D = DIFFICULTIES[g.difficulty], rng = g.rng;
   b.shotT = D.shotDelay * w.botDelay * (0.85 + rng() * 0.3);
+  if (w.burst && b.cur === 'main') { // fire in bursts at the same average rate: short gaps, then a longer pause
+    b.burstLeft = b.burstLeft > 0 ? b.burstLeft - 1 : w.burst - 1;
+    b.shotT = b.burstLeft > 0 ? w.burstGap : b.shotT * w.burst * 1.2 - w.burstGap * (w.burst - 1); // 1.2: bursts land together, so a slightly longer pause keeps balance
+  } else b.burstLeft = 0;
   if (b.cur === 'pistol') b.pmag--; else b.mag--;
   b.flash = 0.08; b.reveal = 1.5;
   const range = 1 - 0.5 * clamp((pd - w.falloffStart) / (w.falloffEnd - w.falloffStart), 0, 1);
   const far = w.adsZoom >= 3 ? 1 : Math.max(0.45, 1 - 0.03 * Math.max(0, pd - 8)); // long shots are harder (not for the sniper)
-  const chance = Math.max(0.05, D.aim * (g.mapDef.botAim || 1) * range * far - (p.sprintNow ? 0.2 : p.movedNow ? 0.08 : 0)); // moving targets are harder to hit
+  const bloom = w.bloom && b.cur === 'main' ? (b.bloom = Math.min(0.25, (b.bloom || 0) + 0.02)) : 0; // LMG: long sprays get less accurate
+  const chance = Math.max(0.05, D.aim * (g.mapDef.botAim || 1) * range * far * (1 - bloom) - (p.sprintNow ? 0.2 : p.movedNow ? 0.08 : 0)); // moving targets are harder to hit
   let dmg = 0;
   for (let k = 0; k < w.pellets; k++) if (rng() < chance) dmg += w.damage * falloff(w, pd) * (rng() < D.head ? w.headMult : 1);
   g.emit({ type: 'sound', src: b, kind: 'botShot', id: w.id, hit: dmg > 0 });

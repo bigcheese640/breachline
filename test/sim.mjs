@@ -118,6 +118,13 @@ function playMatch(def, diff, seed, stat) {
   let scr = false, afterShots = 0; for (let i = 0; i < 600; i++) { g3.update(DT, g3.input); if (g3.bot.reloadWhat === 'scrounge' && g3.bot.reload > 0) scr = true; if (scr && g3.bot.reload <= 0 && g3.bot.pmag < 12) afterShots++; }
   console.log(`dry bot: scrounged=${scr}, shots after that (ticks with a spent pistol round) ${afterShots}, pistol mag ${g3.bot.pmag}`);
   if (!scr || !afterShots) fails.push('dry bot froze (no scrounge / no shots afterwards)');
+  // A bot with the burst rifle fires in bursts: short gaps inside a burst, a longer pause between bursts.
+  const g4 = new Game({ mapDef: MAP_LIST[0], difficulty: 'standard', seed: 8 }); g4.pick('rifle');
+  Object.assign(g4.player, { x: 9.5, y: 9.5, hp: 1e6 }); Object.assign(g4.bot, { x: 12.5, y: 9.5, wid: 'burst', mag: 30, cur: 'main' }); g4.bot.shotT = 0;
+  const gaps = []; let lastMag = 30, lastT = 0; for (let i = 0; i < 300 && g4.bot.mag > 12; i++) { g4.update(DT, g4.input); if (g4.bot.mag < lastMag) { gaps.push(i * DT - lastT); lastT = i * DT; lastMag = g4.bot.mag; } }
+  const short = gaps.slice(1).filter(x => x < 0.12).length, long = gaps.slice(1).filter(x => x > 0.2).length;
+  console.log(`bot burst rifle: ${gaps.length} shots, ${short} short gaps, ${long} long pauses`);
+  if (!short || !long || short < long) fails.push('bot burst rifle does not fire in bursts');
 }
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-').padStart(5);
 const BAND = { rookie: [85, 100], standard: [55, 85], veteran: [35, 65], elite: [10, 40] }, TARGET = { rookie: '90%+', standard: '~70%', veteran: '~50%', elite: '20-30%' };
