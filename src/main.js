@@ -20,10 +20,12 @@ let state = 'menu', last = 0, cancelPick = null, holdT = 0; // menu | pick | hol
 const keys = {}, mouse = { fire: false, ads: false };
 
 function requestLock() { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
-function toMenu() { cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }) }); }
-function startMatch(map = game.mapDef) {
+function toMenu() { cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }), onPractice: () => showMaps(S, { practice: true, onBack: toMenu, onPlay: m => startMatch(m, true) }) }); }
+function startMatch(map = game.mapDef, practice = false) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
-  if (map.id !== game.mapDef.id) { game.loadMap(map, S.difficulty); renderer.setMap(game.world, map.theme); } else game.newMatch(S.difficulty);
+  const diff = practice ? 'rookie' : S.difficulty;
+  if (map.id !== game.mapDef.id) { game.loadMap(map, diff); renderer.setMap(game.world, map.theme); } else game.newMatch(diff);
+  game.practice = practice;
   hud.show(true); hud.reset(); tips.reset(); enterPick();
 }
 function enterPick() {

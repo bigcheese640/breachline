@@ -14,6 +14,7 @@ export function newInput() { return { f: 0, s: 0, sprint: false, fire: false, ad
 export class Game {
   constructor({ mapDef, difficulty = 'standard', seed = 1 }) {
     this.mapDef = mapDef; this.world = new World(mapDef); this.difficulty = difficulty; this.rng = mulberry32(seed);
+    this.practice = false; // practice mode (set by the menu): endless rounds, the rival does a quarter of the damage
     this.events = []; this.time = 0; this.input = newInput();
     this.newMatch();
   }
@@ -42,7 +43,7 @@ export class Game {
     this.bot = makeBot(s, botGun, this.difficulty, this.rng); this.bot.z = this.world.floorAt(s.x, s.y);
     this.phase = 'live'; this.timer = 0; this.lastFire = false;
     this.emit({ type: 'roundStart', round: this.round, botGun });
-    this.toast('ROUND ' + this.round + ' / FIRST TO ' + FIRST_TO);
+    this.toast(this.practice ? 'PRACTICE · ROUND ' + this.round : 'ROUND ' + this.round + ' / FIRST TO ' + FIRST_TO);
   }
   finishRound(won) {
     if (this.phase !== 'live') return;
@@ -50,12 +51,13 @@ export class Game {
     won ? this.wins++ : this.losses++;
     this.emit({ type: 'roundEnd', won });
   }
-  get matchOver() { return this.wins >= FIRST_TO || this.losses >= FIRST_TO; }
-  get matchPoint() { return this.wins === FIRST_TO - 1 || this.losses === FIRST_TO - 1; }
+  get matchOver() { return !this.practice && (this.wins >= FIRST_TO || this.losses >= FIRST_TO); }
+  get matchPoint() { return !this.practice && (this.wins === FIRST_TO - 1 || this.losses === FIRST_TO - 1); }
   get botRevealed() { return !!this.bot && this.bot.reveal > 0; }
 
   hurtPlayer(src, amount) {
     const p = this.player; if (p.hp <= 0) return;
+    if (this.practice) amount *= 0.25;
     p.hp = Math.max(0, p.hp - amount); this.stats.taken += amount;
     this.emit({ type: 'hurt', angle: Math.atan2(src.y - p.y, src.x - p.x), amount });
   }

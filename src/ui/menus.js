@@ -16,12 +16,12 @@ export function setPreview(kind, id, url) { PREV[kind + ':' + id] = url; overlay
 const img = (kind, id, alt) => `<img data-prev="${kind}:${id}" alt="${alt}" ${PREV[kind + ':' + id] ? `src="${PREV[kind + ':' + id]}" class="ready"` : ''}>`;
 const bind = (sel, fn) => { const e = overlay.querySelector(sel); if (e) e.onclick = fn; return e; };
 
-export function showMenu(S, { onStart, onGfx }) {
+export function showMenu(S, { onStart, onPractice, onGfx }) {
   const rec = DIFF_IDS.filter(d => S.record[d]).map(d => `${DIFFICULTIES[d].label} ${S.record[d].w}W–${S.record[d].l}L`).join(' · ');
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / OFFLINE OPERATIONS</div><h1>BREACHLINE</h1>
 <p>A best-of-five tactical duel. Break through cover, use the ledges, pick a gun before every round and beat the rival to three wins.</p>
 <div class="controls"><span><strong>WASD</strong> Move</span><span><strong>MOUSE</strong> Aim</span><span><strong>LMB</strong> Fire</span><span><strong>RMB</strong> Aim down sights</span><span><strong>R</strong> Reload</span><span><strong>E</strong> Deploy cover</span><span><strong>SHIFT</strong> Sprint</span><span><strong>1 / 2 / Q / WHEEL</strong> Switch gun</span><span><strong>ARROWS</strong> Look (no mouse lock)</span><span><strong>ESC</strong> Pause</span></div>
-<button id="start">START</button>
+<button id="start">START</button><button id="practice" class="alt" aria-label="Practice: endless rounds against a rival that barely hurts">PRACTICE</button>
 <div class="settings"><label>Difficulty <select id="difficulty">${DIFF_IDS.map(d => `<option value="${d}"${d === S.difficulty ? ' selected' : ''}>${DIFFICULTIES[d].label}</option>`).join('')}</select></label>
 <label>Graphics <select id="gfx" aria-label="Graphics quality (reloads the page)">${GFX_IDS.map(g => `<option value="${g}"${g === S.gfx ? ' selected' : ''}>${cap(g)}</option>`).join('')}</select></label>
 <label>Tips <input id="tips" type="checkbox"${S.tips ? ' checked' : ''} aria-label="Show how-to-play tips during the next match"></label>
@@ -32,15 +32,16 @@ export function showMenu(S, { onStart, onGfx }) {
   overlay.querySelector('#gfx').onchange = e => { S.gfx = e.target.value; saveSettings(S); onGfx?.(); }; // antialias can only change with a new WebGL context, so the page reloads
   overlay.querySelector('#tips').onchange = e => { S.tips = e.target.checked; saveSettings(S); };
   sens.oninput = () => { S.sens = +sens.value; overlay.querySelector('#sensOut').textContent = S.sens.toFixed(2); saveSettings(S); };
+  bind('#practice', onPractice);
   bind('#start', onStart).focus();
 }
 
 // Map gallery: shown after START. Enter / click the centre card = play it (difficulty comes from the main menu).
-export function showMaps(S, { onBack, onPlay }) {
+export function showMaps(S, { onBack, onPlay, practice = false }) {
   const startIdx = Math.max(0, MAP_LIST.findIndex(m => m.id === S.lastMap));
   show(`<section class="wide"><div class="eyebrow">MAP SELECT</div><h2>CHOOSE YOUR MAP</h2><div id="gal"></div>
 <div class="actions"><button id="back" class="alt" aria-label="Back to main menu">&larr; BACK</button><button id="play">PLAY</button></div>
-<p class="small">Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b> (change it on the main menu) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
+<p class="small">${practice ? '<b>Practice</b>: endless rounds, the rival barely hurts' : `Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b> (change it on the main menu)`} &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
   const play = overlay.querySelector('#play'), cur = i => MAP_LIST[i];
   const label = i => { play.textContent = 'PLAY ' + cur(i).name.toUpperCase(); };
   const g = createGallery(overlay.querySelector('#gal'), {

@@ -15,6 +15,7 @@ export class Tips {
   reset() { this.done = new Set(); this.t = 0; this.gap = 0; this.el.style.opacity = 0; }
   update(game, dt, on) {
     this.t -= dt; this.gap -= dt;
+    if (game.phase !== 'live') this.t = 0; // never over the ROUND WON / LOST banner
     if (this.t <= 0) this.el.style.opacity = 0;
     if (!on || game.phase !== 'live' || this.t > 0 || this.gap > 0) return;
     const tip = TIPS.find(([id, when]) => !this.done.has(id) && when(game));

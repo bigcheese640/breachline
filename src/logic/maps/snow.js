@@ -27,6 +27,7 @@ export const snow = quarterMap({
   routeYs: [4, 9, 14],
   legend: {
     B: { kind: 'bunker', solid: 2.6 },
+    b: { kind: 'cover', solid: 1.3, hp: 65 }, // waist-high sandbags: you can see and shoot over them (the default 2.0 boxed the map in)
   },
   lamps: [],
   theme: {
