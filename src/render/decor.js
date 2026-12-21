@@ -6,6 +6,15 @@ const mat = o => new THREE.MeshStandardMaterial({ flatShading: true, roughness: 
 const box = (w, h, d, m, x, y, z, parent) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; };
 const rngOf = seed => { let r = seed; return () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296; };
 
+const ceiling = (world, group, y, color, emissive) => { // flat ceiling (invisible from above) + a grid of light panels
+  const W = world.W, H = world.H, c = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ color, emissive, flatShading: false }));
+  c.rotation.x = Math.PI / 2; c.position.set(W / 2, y, H / 2); group.add(c);
+  const panel = new THREE.MeshBasicMaterial({ color: 0xeafcff });
+  for (let y0 = 1; y0 < H - 1; y0++) for (let x = 1; x < W - 1; x++) if (world.solid[y0 * W + x] === 0 && x % 3 === 1 && y0 % 3 === 1) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.9), panel); b.position.set(x + 0.5, y - 0.03, y0 + 0.5); group.add(b); }
+};
+// n instanced boxes/cones scattered by f(i) -> [x, y, z, sx, sy, sz]; one draw call per shape
+const scatter = (geo, m, n, f, group) => { const im = new THREE.InstancedMesh(geo, m, n), o = new THREE.Object3D(); for (let i = 0; i < n; i++) { const [x, y, z, sx, sy, sz] = f(i); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } group.add(im); return im; };
+
 const BUILDERS = {
   docks(world, T, group) {
     const W = world.W, H = world.H, rnd = rngOf(7), yellow = mat({ color: 0xd9a441 }), dk = mat({ color: 0x2a2f36 });
@@ -58,12 +67,38 @@ const BUILDERS = {
     }
   },
   lab(world, T, group) {
-    const W = world.W, H = world.H, ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ color: 0xf2f6f8, emissive: 0x405058, flatShading: false }));
-    ceil.rotation.x = Math.PI / 2; ceil.position.set(W / 2, 3.0, H / 2); group.add(ceil);
-    const panel = new THREE.MeshBasicMaterial({ color: 0xeafcff });
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (world.solid[y * W + x] === 0 && x % 3 === 1 && y % 3 === 1) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.9), panel); b.position.set(x + 0.5, 2.97, y + 0.5); group.add(b); }
+    const W = world.W, H = world.H;
+    ceiling(world, group, 3.0, 0xf2f6f8, 0x405058);
     const strip = mat({ color: T.accent, emissive: T.accent, emissiveIntensity: 0.6 }); // accent skirting along the floor of every wall
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (world.solid[y * W + x] > 0 && world.legend[world.ch[y * W + x]].kind === 'wall') for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (world.isOpen(x + dx, y + dy)) { const s = new THREE.Mesh(new THREE.BoxGeometry(dx ? 0.03 : 0.94, 0.07, dy ? 0.03 : 0.94), strip); s.position.set(x + 0.5 + dx * 0.5, 0.25, y + 0.5 + dy * 0.5); group.add(s); }
+  },
+  desert(world, T, group) {
+    const W = world.W, H = world.H, rnd = rngOf(31), cx = W / 2, cz = H / 2, ring = () => { const a = rnd() * 6.283, r = Math.max(W, H) * 0.6 + 4 + rnd() * 30; return [cx + Math.cos(a) * r * 1.15, cz + Math.sin(a) * r]; };
+    scatter(new THREE.SphereGeometry(1, 12, 6), mat({ color: 0xe0c692 }), 22, () => { const [x, z] = ring(); return [x, -1, z, 10 + rnd() * 12, 2 + rnd() * 4, 10 + rnd() * 12]; }, group); // dunes
+    scatter(new THREE.BoxGeometry(1, 1, 1), mat({ color: 0xc89a68 }), 26, () => { const [x, z] = ring(), h = 4 + rnd() * 6; return [x, h / 2 - 1, z, 4 + rnd() * 4, h, 4 + rnd() * 4]; }, group); // adobe houses
+    const palms = Array.from({ length: 14 }, ring);
+    scatter(new THREE.BoxGeometry(1, 1, 1), mat({ color: 0x6a4a2e }), 14, i => [palms[i][0], 2, palms[i][1], 0.35, 6, 0.35], group); // palm trunks
+    scatter(new THREE.ConeGeometry(1, 1, 6), mat({ color: 0x4a7a3a }), 14, i => [palms[i][0], 5.5, palms[i][1], 3, 1.4, 3], group); // palm crowns
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 10), new THREE.MeshBasicMaterial({ color: 0xfff6d0, fog: false })); sun.position.set(cx + 90, 95, cz - 130); group.add(sun);
+  },
+  yard(world, T, group) {
+    const W = world.W, H = world.H, rnd = rngOf(41), cx = W / 2, cz = H / 2, steel = mat({ color: 0x8a8f94, metalness: 0.4 });
+    for (let y = 1; y < H - 1; y++) if ([...world.def.rows[y]].some(c => world.legend[c]?.kind === 'carriage')) for (const dz of [0.28, 0.72]) box(W - 2, 0.05, 0.06, steel, cx, 0.03, y + dz, group); // rails under every carriage row
+    for (let i = 0; i < 18; i++) { const x = 4 + i * 6, side = i % 2 ? 1 : -1, z = side > 0 ? H + 10 : -10; box(0.3, 9, 0.3, steel, x - 20, 3.5, z, group); box(0.3, 0.3, 6, steel, x - 20, 8, z - side * 3, group); } // overhead line masts
+    scatter(new THREE.BoxGeometry(1, 1, 1), mat({ color: 0x5a6068 }), 20, () => { const a = rnd() * 6.283, r = Math.max(W, H) * 0.65 + 8 + rnd() * 30, h = 5 + rnd() * 12; return [cx + Math.cos(a) * r * 1.2, h / 2 - 1, cz + Math.sin(a) * r, 8 + rnd() * 8, h, 6 + rnd() * 6]; }, group); // warehouses and silos
+    scatter(new THREE.SphereGeometry(1, 10, 6), mat({ color: 0x6e7c6a }), 12, () => { const a = rnd() * 6.283; return [cx + Math.cos(a) * 85, -2, cz + Math.sin(a) * 75, 22 + rnd() * 10, 8 + rnd() * 6, 22 + rnd() * 10]; }, group); // hills
+  },
+  office(world, T, group) {
+    ceiling(world, group, 3.6, 0xf2f6f8, 0x405058);
+  },
+  jungle(world, T, group) {
+    const W = world.W, H = world.H, rnd = rngOf(53), cx = W / 2, cz = H / 2, n = 90, spots = Array.from({ length: n }, () => { const a = rnd() * 6.283, r = Math.max(W, H) * 0.58 + 2 + rnd() * 26, h = 5 + rnd() * 6; return [cx + Math.cos(a) * r * 1.15, cz + Math.sin(a) * r, h]; });
+    scatter(new THREE.BoxGeometry(1, 1, 1), mat({ color: 0x5a4330 }), n, i => [spots[i][0], spots[i][2] / 2 - 1, spots[i][1], 0.6, spots[i][2], 0.6], group); // trunks
+    scatter(new THREE.IcosahedronGeometry(1, 0), mat({ color: 0x2f6b34 }), n, i => [spots[i][0], spots[i][2] - 0.5, spots[i][1], 2.6, 1.9, 2.6], group); // canopies
+    scatter(new THREE.IcosahedronGeometry(1, 0), mat({ color: 0x3f8a3c }), n, i => [spots[i][0] + 0.8, spots[i][2] + 0.6, spots[i][1] - 0.4, 1.9, 1.5, 1.9], group);
+    const stone = mat({ color: 0x8a8f80 }), moss = mat({ color: 0x5f8a4a }); // a stepped pyramid beyond the north wall
+    for (let k = 0; k < 5; k++) { box(26 - k * 5, 2.4, 22 - k * 4, k % 2 ? moss : stone, cx, -1 + k * 2.4 + 1.2, -34, group); }
+    scatter(new THREE.BoxGeometry(1, 1, 1), stone, 10, i => [cx - 40 + i * 9 + rnd() * 3, 1.5, H + 14 + rnd() * 10, 1.6, 5, 1.6], group); // broken pillars
   },
 };
 export function buildDecor(id, world, theme) {

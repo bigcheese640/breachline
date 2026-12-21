@@ -61,6 +61,12 @@ export function buildMap(world, theme) {
     } else if (look === 'ac') {
       inst(new THREE.BoxGeometry(0.94, l.solid, 0.94), mat({ map: ventTex(T.ac ?? color, T.wallTrim) }), ids, i => world.base[i] + l.solid / 2);
       inst(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12), mat({ color: 0x23272b }), ids, i => world.base[i] + l.solid + 0.03);
+    } else if (look === 'stall') { // counter body + striped awning roof (two alternating colours, a hair apart in height so overlaps don't z-fight)
+      inst(new THREE.BoxGeometry(0.96, l.solid, 0.96), mat({ map: panelTex(color, T.wallTrim) }), ids, i => world.base[i] + l.solid / 2);
+      (T.awning || [0xc4452f, 0xf0e2c0]).forEach((c, p) => { const sub = ids.filter(i => (((i % W) + ((i / W) | 0)) & 1) === p); if (sub.length) inst(new THREE.BoxGeometry(1.3, 0.1, 1.3), mat({ color: c }), sub, i => world.base[i] + l.solid + 0.08 + p * 0.01, false); });
+    } else if (look === 'desk') { // desk + a monitor on top (monitor tops out at 1.5, below eye height)
+      inst(new THREE.BoxGeometry(0.96, l.solid, 0.96), mat({ map: panelTex(color, T.wallTrim) }), ids, i => world.base[i] + l.solid / 2);
+      inst(new THREE.BoxGeometry(0.5, 0.32, 0.05), mat({ color: 0x151c24, emissive: 0x2a6f8f, emissiveIntensity: 0.6 }), ids, i => world.base[i] + l.solid + 0.18, false);
     } else if (look === 'glass') {
       const m = mat({ map: glassTex(T.glass ?? 0x9fdce8), transparent: true, opacity: 0.78, roughness: 0.2, metalness: 0.1, emissive: T.glass ?? 0x9fdce8, emissiveIntensity: 0.12 });
       inst(new THREE.BoxGeometry(1, l.solid, 1), m, ids, i => world.base[i] + l.solid / 2, false);

@@ -15,3 +15,4 @@
 - The bot's cover shots do a fixed 26 damage whatever gun it holds (but cost a bullet).
 
 - Snow's sandbag/bunker blocks (`B`, solid 2.6) are taller than the player, so Snow feels boxed-in despite its "long sightlines" blurb (seen in the 21 Dec playtest). Not changed yet; lowering them would need a retune.
+- New maps (Desert, Yard, Office, Jungle): balance is from the sim only, no hand playtest yet. Bot weakness found while testing: standing in a pocket it can only see through a 1-cell gap, it strafes past the gap and its reaction timer keeps restarting, so it never fires (worked around in the layouts, bot not changed). Bot body can't step sideways off a sloped ramp (BFS says yes, collision says no): ramps are walled on the sides. Bench (medium, headless, noisy): Industrial 36 fps / 72 calls, Jungle 39 / 111, Desert 56 / 65, Yard 50 / 80, Office 55 / 56.
