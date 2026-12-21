@@ -5,3 +5,8 @@
 - Keep experimental same-Wi-Fi connection code for later development. Show bot play only when opening the HTML file directly.
 - Minimap no longer shows the bot at all times (it was a free wallhack); it shows while in view and briefly after the bot fires or is hit.
 - Settings (sensitivity, difficulty, record) are kept in browser localStorage under `breachline`.
+- 2026-12-21: Rebuild in real 3D (three.js + Vite, single-file build) before adding content, so nothing is built twice. Clean low-poly look, everything made in code.
+- Content for v4: 5 maps (Industrial, Night docks, Snow outpost, Rooftops, Underground lab), guns Rifle/SMG/Shotgun/Sniper + Pistol sidearm, picked before each round. Map and gun choice are scrolling gallery sliders (Alex's request).
+- Bot: 4 levels, Veteran ≈ 50/50, new Elite above it. Tuned with the headless sim.
+- LAN mode not ported to 3D yet; `server.js` and the retro game (`legacy/retro.html`) are kept.
+- Full spec: `docs/plan-3d.md`.
