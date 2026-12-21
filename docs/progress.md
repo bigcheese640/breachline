@@ -11,3 +11,4 @@
 - v4 checked by main session: `npm test` passes (all maps inside win-rate bands), build 615 KB single file, Chrome: map gallery → gun gallery → live round on Rooftops, pause, match report, no console errors.
 - Next: hand playtest with a real mouse (feel, balance, sounds), then fix what comes up.
 - Performance + bot fixes done (see build-notes). Win-rate table retuned; bot never stuck > 2.5 s in sim.
+- 21 Dec: Codex second-opinion review. Fixed: Snow strips behind the trenches unreachable for the bot, bot drawn at the wrong height on raised/sunken floors, Lab row too wide, dead bot firing after the round ended, cover deploying on top of a body, bot never firing when strafing at a crate edge (reaction timer kept restarting), bad saved map name crashing the start. Sim now checks every walkable cell is reachable by the bot and every map row is the same width. Leftovers in known-issues.

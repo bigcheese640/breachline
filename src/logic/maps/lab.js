@@ -11,7 +11,7 @@ export const lab = quarterMap({
     '#.g.b#.#.',
     '#.#gg.g..',
     '#........',
-    '#....b....',
+    '#....b...',
   ],
   mid: '#...g.g..',
   routeYs: [1, 8, 15],

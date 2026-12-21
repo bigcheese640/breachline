@@ -9,4 +9,12 @@
 - Flicker was fixed from the code (z-fight offsets, static shadows, smoothing), but flicker cannot be seen in still screenshots or measured by the sim: needs a hand playtest on all five maps. Gun tip still pokes ~0.3 into a crate when the bot stands pressed against it facing it.
 - Headless benchmark still shows occasional 100-500 ms frames (also on Low); cause not pinned down.
 - Graphics change reloads the page (antialias is fixed at context creation).
-- Balance after the bot fixes (sim, rookie/standard/veteran/elite win %): Industrial 100/85/60/27, Docks 100/82/52/28, Snow 100/59/52/23, Rooftops 100/69/39/20, Lab 100/75/51/12. Rookie is too easy everywhere; Lab Elite (12%) and Rooftops Veteran (39%) are on the hard side.
+- Balance (sim, rookie/standard/veteran/elite win %, after the 21 Dec review fixes): Industrial 100/70/47/31, Docks 100/68/40/15, Snow 100/59/51/22, Rooftops 100/60/41/15 (map has `botAim: 0.88`), Lab 100/66/44/26. Rookie is too easy everywhere.
+- From the Codex review (21 Dec), not fixed yet:
+  - `server.js` (old LAN mode) can't start any more (CommonJS in an ES-module package, and it serves an index.html that moved). If LAN play comes back it needs rebuilding: localhost by default or room codes, input checks, rate limits. It listens on the whole Wi-Fi as written.
+  - Map switching doesn't free all GPU memory (shadow maps, instanced meshes, backgrounds). Only matters after many map changes.
+  - Frames over 50 ms drop the extra time, so on a very slow machine the game runs in slow motion; gun cooldowns also drop leftover time.
+  - Bot hit chance is a dice roll, not a real aim direction; bot's gun model and sound are the same for every gun; holding a key against a wall counts as "moving" for the bot's accuracy penalty; bot has unlimited reserve ammo.
+  - Gallery previews always render on High quality, even on Low.
+  - Gun auto-pick after 10 s can start the round without mouse lock (browser needs a click).
+  - Lab has a sealed glass room nobody can enter (wasted space, harmless).

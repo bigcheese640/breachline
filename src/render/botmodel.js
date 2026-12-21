@@ -31,7 +31,7 @@ export function makeBotModel() {
       legL.rotation.z = sw; legR.rotation.z = -sw;
       // dying: topple backwards
       this.fall = bot.hp > 0 ? 0 : Math.min(1, (this.fall || 0) + dt * 3.5);
-      g.rotation.z = this.fall * -1.5; g.position.y = this.fall * 0.25;
+      g.rotation.z = this.fall * -1.5; g.position.y += this.fall * 0.25; // renderer set y to the bot's floor height this frame
       const f = bot.hit > 0 ? 1 : 0; if (f !== this.lastF) { this.lastF = f; for (const m of mats) m.emissive.setRGB(f * 0.9, f * 0.1, f * 0.1); }
       flash.visible = bot.flash > 0; if (flash.visible) flash.rotation.x = Math.random() * 6;
     },

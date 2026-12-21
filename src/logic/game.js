@@ -67,6 +67,7 @@ export class Game {
     }
     if (this.phase !== 'live') return;
     this.updatePlayer(dt, input);
+    if (this.phase !== 'live') return; // the kill shot ended the round: the dead bot doesn't get a last turn
     botUpdate(this, dt);
     this.separate();
     if (this.player.hp <= 0) this.finishRound(false);
@@ -128,8 +129,8 @@ export class Game {
   deploy() {
     const p = this.player, W = this.world, x = Math.floor(p.x + Math.cos(p.yaw) * 1.25), y = Math.floor(p.y + Math.sin(p.yaw) * 1.25);
     if (p.plates < 1) return this.toast('NO COVER LEFT');
-    const b = this.bot;
-    if (!W.isOpen(x, y) || (Math.floor(p.x) === x && Math.floor(p.y) === y) || (b && Math.floor(b.x) === x && Math.floor(b.y) === y) || Math.abs(W.floorAt(x + 0.5, y + 0.5) - p.z) > 0.35) return this.toast('CLEAR SPACE AHEAD REQUIRED');
+    const b = this.bot, overlaps = (c, r) => Math.hypot(c.x - Math.max(x, Math.min(c.x, x + 1)), c.y - Math.max(y, Math.min(c.y, y + 1))) < r; // body circle touches the cell
+    if (!W.isOpen(x, y) || overlaps(p, PLAYER_R) || (b && overlaps(b, BOT_R)) || Math.abs(W.floorAt(x + 0.5, y + 0.5) - p.z) > 0.35) return this.toast('CLEAR SPACE AHEAD REQUIRED');
     W.deployCover(x, y); p.plates--; this.emit({ type: 'deployed', x, y }); this.toast('COVER DEPLOYED');
   }
   shoot() {

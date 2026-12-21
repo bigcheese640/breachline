@@ -5,9 +5,9 @@ import { EYE, BOT_R } from './world.js';
 // shotDelay = seconds between shots for a rifle-speed gun (scaled by weapon.botDelay). Tuned with `npm test`.
 export const DIFFICULTIES = {
   rookie: { label: 'Rookie', aim: 0.5, shotDelay: 0.55, react: 0.7, speed: 1.7, head: 0.04, sight: 16 },
-  standard: { label: 'Standard', aim: 0.91, shotDelay: 0.15, react: 0.32, speed: 2.4, head: 0.1, sight: 16 },
-  veteran: { label: 'Veteran', aim: 0.95, shotDelay: 0.135, react: 0.25, speed: 2.8, head: 0.15, sight: 16 },
-  elite: { label: 'Elite', aim: 0.97, shotDelay: 0.105, react: 0.2, speed: 3.0, head: 0.25, sight: 16 },
+  standard: { label: 'Standard', aim: 0.87, shotDelay: 0.15, react: 0.32, speed: 2.4, head: 0.1, sight: 16 },
+  veteran: { label: 'Veteran', aim: 0.92, shotDelay: 0.135, react: 0.25, speed: 2.8, head: 0.15, sight: 16 },
+  elite: { label: 'Elite', aim: 0.95, shotDelay: 0.105, react: 0.2, speed: 3.0, head: 0.25, sight: 16 },
 };
 export const DIFF_IDS = Object.keys(DIFFICULTIES);
 const PISTOL_RANGE = 9; // empty main gun + target closer than this -> draw the pistol
@@ -40,7 +40,7 @@ export function botUpdate(g, dt) {
   const speed = D.speed * (w.moveMult || 1);
   b.want = false; b.sT -= dt;
   if (sees) { if (!b.spotted) { b.spotted = true; b.shotT = Math.max(b.shotT, D.react); } b.lostT = 0; } // reaction time: no instant shot when you peek
-  else { b.spotted = false; b.lostT += dt; }
+  else { b.lostT += dt; if (b.lostT > 0.5) b.spotted = false; } // a flicker of lost sight doesn't re-arm the reaction time (else strafing past a crate edge kept it from ever firing)
   if (sees || (b.lostT < 0.5 && pd < D.sight)) { // keeps fighting for half a second after sight is lost, so a flickering line of sight doesn't make it dither between two behaviours
     const a = Math.atan2(p.y - b.y, p.x - b.x);
     b.yaw = a;
@@ -142,7 +142,7 @@ function botFire(g, pd) {
   b.flash = 0.08; b.reveal = 1.5;
   const range = 1 - 0.5 * clamp((pd - w.falloffStart) / (w.falloffEnd - w.falloffStart), 0, 1);
   const far = w.adsZoom >= 3 ? 1 : Math.max(0.45, 1 - 0.03 * Math.max(0, pd - 8)); // long shots are harder (not for the sniper)
-  const chance = Math.max(0.05, D.aim * range * far - (p.sprint ? 0.2 : p.moving ? 0.08 : 0)); // moving targets are harder to hit
+  const chance = Math.max(0.05, D.aim * (g.mapDef.botAim || 1) * range * far - (p.sprint ? 0.2 : p.moving ? 0.08 : 0)); // moving targets are harder to hit
   let dmg = 0;
   for (let k = 0; k < w.pellets; k++) if (rng() < chance) dmg += w.damage * falloff(w, pd) * (rng() < D.head ? w.headMult : 1);
   g.emit({ type: 'sound', src: b, kind: 'botShot', hit: dmg > 0 });

@@ -21,6 +21,7 @@ export const roof = quarterMap({
   ],
   fmid: '0000002222',
   routeYs: [1, 9, 17],
+  botAim: 0.88, // open roofs with few hiding spots: the bot hits more here than anywhere else, so it aims a bit worse (keeps win rates in line with the other maps)
   legend: {
     A: { kind: 'ac', look: 'ac', solid: 2.0 },
   },

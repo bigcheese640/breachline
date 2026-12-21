@@ -128,6 +128,13 @@ for (const def of MAP_LIST.filter(m => !process.env.MAPS || process.env.MAPS.spl
     if (a.len + b.len > 2 * (open?.len || 99) + 6) fails.push(`${def.name}: route via (${x},${y}) is ${a.len + b.len} cells vs ${open.len} shortest`);
     if (a.len !== a2.len && Math.abs(a.len - a2.len) > 1) fails.push(`${def.name}: route via (${x},${y}) unfair (${a.len} vs ${a2.len})`);
   }
+  if (def.rows.some(r => r.length !== def.rows[0].length)) fails.push(`${def.name}: rows are not all the same width`);
+  // Every cell the player can walk to, the bot's pathfinder can reach too (else you can hide where it never comes).
+  const flood = (s, r) => { const seen = new Set([s[1] * W.W + s[0]]), q = [s];
+    for (const [x, y] of q) for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const k = ny * W.W + nx; if (!seen.has(k) && W.edgeOk(x, y, nx, ny, true, r)) { seen.add(k); q.push([nx, ny]); } }
+    return seen; };
+  const botCells = flood(c(s1), BOT_R), hide = [...flood(c(s0), PLAYER_R)].filter(k => !botCells.has(k));
+  if (hide.length) fails.push(`${def.name}: bot can't reach ${hide.length} cells the player can (e.g. ${hide[0] % W.W},${Math.floor(hide[0] / W.W)})`);
   const ys = (def.routes || []).map(r => r[1]); if (new Set(ys).size < 3 || Math.min(Math.abs(ys[0] - ys[1]), Math.abs(ys[1] - ys[2])) < 4) fails.push(`${def.name}: routes too close together`);
   const t0 = Date.now(), allGun = {}, row = { name: def.name, spawn: open?.len, routes: routeLens.join('/'), diffs: {} };
   const verbose = [];

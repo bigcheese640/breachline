@@ -12,7 +12,7 @@ export function loadSettings() {
     sens: Math.min(2.5, Math.max(0.3, +raw.sens || 1)),
     difficulty: DIFF_IDS.includes(raw.difficulty) ? raw.difficulty : 'standard',
     lastGun: MAIN_GUNS.includes(raw.lastGun) ? raw.lastGun : 'rifle',
-    lastMap: MAPS[raw.lastMap] ? raw.lastMap : 'industrial',
+    lastMap: Object.hasOwn(MAPS, raw.lastMap) ? raw.lastMap : 'industrial',
     // Graphics default: Retina/high-density screens start on Medium (half the pixels to shade), ordinary screens on High.
     gfx: GFX_IDS.includes(raw.gfx) ? raw.gfx : (devicePixelRatio > 1.5 ? 'medium' : 'high'),
     record,
