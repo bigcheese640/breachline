@@ -106,3 +106,30 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .bigcode{font:800 64px ui-monospace,monospace;letter-spacing:.25em;color:var(--amber);margin:8px 0 12px;user-select:all}
 input.code{font:800 40px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase;width:5.4em;padding:8px 12px;margin:10px 0;background:#0b1a1f;color:#fff4d8;border:2px solid #2b3c40;text-align:center}
 input.code:focus{outline:2px solid var(--amber)}
+
+/* ---- touch mode (body.touch) ---- */
+body.touch{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
+#touch{display:none;position:fixed;inset:0;pointer-events:none;touch-action:none;z-index:5}
+#touch.on{display:block}
+.tz{position:absolute;top:0;bottom:0;pointer-events:auto;touch-action:none}
+#tz-move{left:0;width:45%}#tz-look{right:0;width:55%}
+#stick{display:none;position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border:2px solid #ffffff55;border-radius:50%;background:#ffffff14;pointer-events:none}
+#stick i{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#ffffff66}
+.tb{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ffffff66;background:#0d1a1f8c;color:#fff4d8;font:800 11px ui-monospace,monospace;letter-spacing:.05em;padding:0;-webkit-tap-highlight-color:transparent}
+.tb.down,.tb.on{background:#ffcd72b3;color:#081014}
+#tb-fire{right:20px;bottom:24px;width:88px;height:88px;font-size:14px;background:#b7312199}
+#tb-ads{right:120px;bottom:34px;width:64px;height:64px}
+#tb-reload{right:20px;bottom:122px;width:60px;height:60px}
+#tb-swap{right:92px;bottom:112px;width:56px;height:56px}
+#tb-cover{right:160px;bottom:112px;width:56px;height:56px}
+#tb-pause{left:50%;top:8px;transform:translateX(-50%);width:44px;height:30px;border-radius:8px;font-size:13px}
+body.touch #ammo{right:auto;left:50%;transform:translateX(-50%);min-width:0;padding:6px 12px;bottom:2vh}
+body.touch #ammo b{font-size:20px}
+body.touch #vitals{min-width:150px;padding:6px 10px}
+body.touch #score{min-width:0;padding:6px 10px}
+body.touch #hint,body.touch #tip{display:none}
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:var(--ink);color:#fff4d8;font:800 18px ui-monospace,monospace;letter-spacing:.1em;text-align:center;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#rotate i{font-style:normal;font-size:56px;display:block;transform:rotate(90deg)}
+@media (orientation:portrait){body.touch #rotate{display:flex}}
+body.touch .card button,body.touch .actions button{min-height:48px}
+body.touch #overlay input{font-size:18px}

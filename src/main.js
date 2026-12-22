@@ -10,6 +10,8 @@ import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS } from './logic/weapons.js';
 import { initAudio, playEvent } from './audio.js';
+import { initTouch } from './ui/touch.js';
+import { aimError, lookScale, pullStep } from './logic/aimassist.js';
 import { loadSettings, saveSettings, GFX_IDS } from './settings.js';
 
 const canvas = document.querySelector('#view'), S = loadSettings();
@@ -20,8 +22,28 @@ const renderer = new Renderer(canvas, S.gfx); renderer.setMap(game.world, mapDef
 const hud = new Hud(document.querySelector('#hud')), tips = new Tips(document.querySelector('#hud'));
 let state = 'menu', last = 0, cancelPick = null, holdT = 0, online = null; // state: menu | pick | hold (round built, waiting for the click that gives mouse lock) | playing | paused | report; online = { link, sync } during an online match
 const keys = {}, mouse = { fire: false, ads: false };
+// Touch mode: on for a coarse main pointer, on the first finger, or (dev) #touch. No pointer lock there: rounds start straight away.
+let touchMode = false;
+const touch = initTouch({
+  active: () => state === 'playing',
+  onLook: (dx, dy) => lookBy(dx * 1.6, dy * 1.6), // phone drags feel slow at mouse scale
+  onTap: a => { if (state !== 'playing') return; const i = game.input; if (a === 'reload') i.reload = true; else if (a === 'deploy') i.deploy = true; else i.slot = 'toggle'; },
+  onPause: () => pause(),
+});
+function setTouch() { if (touchMode) return; touchMode = true; document.body.classList.add('touch'); }
+if (matchMedia('(pointer: coarse)').matches || (import.meta.env.DEV && location.hash.includes('touch'))) setTouch();
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(); }, { capture: true });
+function assistTarget() { // aim help applies in touch mode, against the bot only (never online), with a clear line to it
+  const p = game.player, b = game.bot;
+  return touchMode && !game.remote && game.phase === 'live' && b?.hp > 0 && game.world.los(p.x, p.y, 1.6, b.x, b.y, b.z + 1.3) ? aimError(p, b) : null;
+}
+function lookBy(dx, dy) { // shared by mouse and touch drags
+  const p = game.player, k = 0.0025 * S.sens * (p.ads ? 1 / game.weapon.adsZoom ** 0.5 : 1);
+  const a = assistTarget(), m = a ? lookScale(a.err) : 1;
+  p.yaw += dx * k * m; p.pitch = Math.max(-1.3, Math.min(1.3, p.pitch - dy * k * m));
+}
 
-function requestLock() { try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
+function requestLock() { if (touchMode) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* automation: no lock */ } }
 function toMenu() { closeOnline(true); cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false); showMenu(S, { onGfx: () => location.reload(), onStart: () => showMaps(S, { onBack: toMenu, onPlay: m => startMatch(m) }), onPractice: () => showMaps(S, { practice: true, onBack: toMenu, onPlay: m => startMatch(m, true) }), onOnline: onlineMenu }); }
 function startMatch(map = game.mapDef, practice = false) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
@@ -38,9 +60,10 @@ function enterPick() {
   } });
 }
 // Round is built but frozen (the loop only runs the game while 'playing') until the mouse is locked. A click on LOCK IN gets the lock within a few ms; the 10 s auto-pick has no click, so the lock fails and the player must click CLICK TO DEPLOY first.
-function go() { clearTimeout(holdT); if (state !== 'hold') return; state = 'playing'; hideOverlay(); requestLock(); }
+function go() { clearTimeout(holdT); if (state !== 'hold') return; touch.reset(); state = 'playing'; hideOverlay(); requestLock(); }
 function hold() {
   state = 'hold'; mouse.fire = mouse.ads = false; hideOverlay(); requestLock();
+  if (touchMode) { go(); return; }
   holdT = setTimeout(() => { if (state !== 'hold') return; if (document.pointerLockElement === canvas) go(); else showDeploy({ onGo: go, online: !!online }); }, 200);
 }
 function pause() {
@@ -123,6 +146,8 @@ function readInput(dt) {
   const i = game.input, p = game.player;
   i.f = !!(keys.KeyW) - !!(keys.KeyS); i.s = !!keys.KeyD - !!keys.KeyA;
   i.sprint = !!(keys.ShiftLeft || keys.ShiftRight); i.fire = mouse.fire || !!keys.Space; i.ads = mouse.ads;
+  if (touchMode) { const t = touch.t; i.f = Math.max(-1, Math.min(1, i.f + t.f)); i.s = Math.max(-1, Math.min(1, i.s + t.s)); i.sprint ||= t.sprint; i.fire ||= t.fire; i.ads ||= t.ads;
+    const a = t.fire && assistTarget(); if (a) { const n = pullStep(a, dt); p.yaw += n.yaw; p.pitch += n.pitch; } } // aim help: gentle pull while firing
   p.yaw += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 1.9 * dt;
   p.pitch = Math.max(-1.3, Math.min(1.3, p.pitch + ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * 1.3 * dt));
 }
@@ -148,6 +173,7 @@ function frame(t) {
   const dt = Math.min(MAX_STEPS * STEP, (t - last) / 1000 || 0); last = t;
   step(dt);
   if (state === 'menu') game.player.yaw += dt * 0.08; // slow idle pan behind the menu
+  touch.show(touchMode && state === 'playing');
   renderer.vm.root.parent.visible = state === 'playing' || state === 'paused' || state === 'hold';
   renderer.frame(game, dt);
   if (state !== 'menu') { hud.update(game, dt, renderer.fov); tips.update(game, state === 'playing' ? dt : 0, S.tips && !online); }

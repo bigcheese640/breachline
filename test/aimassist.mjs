@@ -1,0 +1,11 @@
+import assert from 'node:assert';
+import { AIM, aimError, lookScale, pullStep } from '../src/logic/aimassist.js';
+const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, bot = { x: 10, y: 0, z: 0.5 };
+const on = aimError({ ...p, pitch: Math.atan2(1.1 + 0.5 - 1.6, 10) }, bot);
+assert(on.err < 1e-9 && Math.abs(lookScale(on.err) - AIM.minLook) < 1e-9, 'on target: full friction');
+const far = aimError({ ...p, yaw: 1 }, bot);
+assert(lookScale(far.err) === 1 && pullStep(far, 0.016).yaw === 0, 'far off: no help');
+const near = aimError({ ...p, yaw: -0.07 }, bot), s = pullStep(near, 0.016);
+assert(s.yaw > 0 && s.yaw < near.dyaw * 0.1, 'near: gentle pull toward the bot, never overshoots');
+assert(Math.abs(aimError({ ...p, yaw: Math.PI * 2 - 0.05 }, bot).dyaw - 0.05) < 1e-9, 'yaw wraps');
+console.log('aimassist ok');

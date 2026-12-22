@@ -14,8 +14,8 @@ export function loadSettings() {
     lastGun: MAIN_GUNS.includes(raw.lastGun) ? raw.lastGun : 'rifle',
     lastSide: SIDEARMS.includes(raw.lastSide) ? raw.lastSide : 'pistol',
     lastMap: Object.hasOwn(MAPS, raw.lastMap) ? raw.lastMap : 'industrial',
-    // Graphics default: Retina/high-density screens start on Medium (half the pixels to shade), ordinary screens on High.
-    gfx: GFX_IDS.includes(raw.gfx) ? raw.gfx : (devicePixelRatio > 1.5 ? 'medium' : 'high'),
+    // Graphics default: touch devices start on Low; Retina/high-density screens start on Medium (half the pixels to shade), ordinary screens on High.
+    gfx: GFX_IDS.includes(raw.gfx) ? raw.gfx : (matchMedia('(pointer: coarse)').matches ? 'low' : devicePixelRatio > 1.5 ? 'medium' : 'high'),
     tips: raw.tips !== false, // on for a first launch (nothing saved yet)
     record,
   };
