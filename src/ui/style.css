@@ -64,7 +64,7 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .wide h2{font-size:clamp(26px,4vw,40px);margin:6px 0 4px}
 .wide .small{margin:10px 0 0;font:11px ui-monospace,monospace;color:#789098}
 .wide .small b{color:#e8d6a8}
-.actions{display:flex;gap:12px;justify-content:center;margin-top:10px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:10px}
 .actions button{border:0;background:var(--amber);color:#081014;padding:13px 30px;font:800 13px ui-monospace,monospace;letter-spacing:.1em;cursor:pointer}
 .actions button.alt{background:#2b3c40;color:#fff4d8}
 .actions button:hover,.actions button:focus-visible{background:#fff0be;outline:2px solid #fff;outline-offset:3px}
@@ -106,6 +106,32 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .timer i{position:absolute;inset:0 auto 0 0;width:100%;background:#3f5a37;transition:width .1s linear}
 .timer span{position:relative;font:700 11px/22px ui-monospace,monospace;letter-spacing:.1em;color:#fff4d8}
 @media (prefers-reduced-motion:reduce){.gal-track,.gcard{transition:none}}
+/* Short landscape screens (phones): picture left, text right, everything tighter so the whole screen fits without scrolling. */
+@media (max-height:540px){
+  #overlay{padding:6px 10px}
+  .eyebrow{font-size:10px}
+  .wide h2{font-size:18px;margin:0}
+  .gal{--cw:min(620px,70vw)}
+  .gal-view{padding:8px 0 6px}
+  .gcard{display:grid;grid-template-columns:46% 1fr;column-gap:14px;align-content:start;padding:10px}
+  .gcard>.shot{grid-row:1/span 9;align-self:start}
+  .gcard>:not(.shot){grid-column:2;justify-self:start}
+  .gcard h3{margin:0 0 4px;font-size:18px}
+  .gcard p{margin:4px 0;font-size:12px;line-height:1.35}
+  .gcard small{margin-top:4px}
+  .role{min-height:0}
+  .gcard>.bars{gap:3px;margin-top:2px;justify-self:stretch}
+  .bar{grid-template-columns:62px 1fr;font-size:10px}
+  .gal-arrow{width:40px;height:40px;font-size:28px;top:35%}
+  .timer{height:18px;margin-top:2px}.timer span{line-height:18px}
+  .actions{gap:8px;margin-top:6px}
+  .actions button{padding:9px 16px;font-size:11px}
+  body.touch .actions button{min-height:40px}
+  .wide .small{margin-top:4px}
+  .card{padding:12px 18px}
+  .card h1{font-size:30px;margin:0}
+  .card p{font-size:13px;line-height:1.4;margin:6px 0}
+}
 
 .bigcode{font:800 64px ui-monospace,monospace;letter-spacing:.25em;color:var(--amber);margin:8px 0 12px;user-select:all}
 input.code{font:800 40px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase;width:5.4em;padding:8px 12px;margin:10px 0;background:#0b1a1f;color:#fff4d8;border:2px solid #2b3c40;text-align:center}
@@ -131,7 +157,10 @@ body.touch #ammo{right:auto;left:50%;transform:translateX(-50%);min-width:0;padd
 body.touch #ammo b{font-size:20px}
 body.touch #vitals{min-width:150px;padding:6px 10px}
 body.touch #score{min-width:0;padding:6px 10px}
-body.touch #hint,body.touch #tip{display:none}
+body.touch #hint,body.touch #tip,body.touch .controls{display:none}
+/* the right side is all buttons on a phone: minimap goes top-left under the score, kill feed top-centre */
+body.touch #map{right:auto;left:3.5vh;top:calc(3.5vh + 56px);width:min(150px,28vh);height:auto}
+body.touch #feed{right:auto;left:50%;transform:translateX(-50%);top:46px;align-items:center}
 #rotate{display:none;position:fixed;inset:0;z-index:50;background:var(--ink);color:#fff4d8;font:800 18px ui-monospace,monospace;letter-spacing:.1em;text-align:center;align-items:center;justify-content:center;flex-direction:column;gap:16px}
 #rotate i{font-style:normal;font-size:56px;display:block;transform:rotate(90deg)}
 @media (orientation:portrait){body.touch #rotate{display:flex}}

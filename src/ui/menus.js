@@ -26,7 +26,7 @@ export function showMenu(S, { onStart, onPractice, onOnline, onGfx }) {
 <div class="settings"><label>Difficulty <select id="difficulty">${DIFF_IDS.map(d => `<option value="${d}"${d === S.difficulty ? ' selected' : ''}>${DIFFICULTIES[d].label}</option>`).join('')}</select></label>
 <label>Graphics <select id="gfx" aria-label="Graphics quality (reloads the page)">${GFX_IDS.map(g => `<option value="${g}"${g === S.gfx ? ' selected' : ''}>${cap(g)}</option>`).join('')}</select></label>
 <label>Tips <input id="tips" type="checkbox"${S.tips ? ' checked' : ''} aria-label="Show how-to-play tips during the next match"></label>
-<label>Mouse <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="${S.sens}"><output id="sensOut">${S.sens.toFixed(2)}</output></label></div>
+<label>Look speed <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="${S.sens}"><output id="sensOut">${S.sens.toFixed(2)}</output></label></div>
 <p class="small">First to three round wins${rec ? ' · Record: ' + rec : ''}</p></section>`);
   const sel = overlay.querySelector('#difficulty'), sens = overlay.querySelector('#sens');
   sel.onchange = () => { S.difficulty = sel.value; saveSettings(S); };
@@ -66,7 +66,7 @@ export function showPick(S, game, { onPick, onSkin }) {
   const TOTAL = 10; let t = TOTAL, done = false;
   show(`<section class="wide"><div class="eyebrow">ROUND ${game.round} &middot; SCORE ${game.wins}&ndash;${game.losses}</div><h2>CHOOSE YOUR GUN</h2><div id="gal"></div>
 <div class="timer" role="timer"><i id="tbar"></i><span id="pt"></span></div>
-<div class="actions"><button id="skin" class="alt"></button><button id="side" class="alt"></button><button id="lock">LOCK IN</button></div>
+<div class="actions"><button id="skin" class="alt"></button><button id="side" class="alt"></button><button id="sskin" class="alt"></button><button id="lock">LOCK IN</button></div>
 <p class="small" id="skinHint"></p>
 <p class="small">Sidearm on your hip (2) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to lock in</p></section>`);
   const lock = overlay.querySelector('#lock'), bar = overlay.querySelector('#tbar'), pt = overlay.querySelector('#pt');
@@ -81,17 +81,17 @@ export function showPick(S, game, { onPick, onSkin }) {
 <small>${w.damage}${w.pellets > 1 ? '&times;' + w.pellets : ''} dmg &middot; ${Math.round(60 / w.fireDelay)} rpm &middot; mag ${w.mag}</small>`,
   });
   const side = overlay.querySelector('#side'), sideTxt = () => { side.textContent = 'SIDEARM: ' + WEAPONS[S.lastSide].name.toUpperCase(); };
-  side.onclick = () => { S.lastSide = SIDEARMS[(SIDEARMS.indexOf(S.lastSide) + 1) % SIDEARMS.length]; saveSettings(S); sideTxt(); }; sideTxt();
+  side.onclick = () => { S.lastSide = SIDEARMS[(SIDEARMS.indexOf(S.lastSide) + 1) % SIDEARMS.length]; saveSettings(S); sideTxt(); sskinTxt(); }; sideTxt();
+  const sskin = overlay.querySelector('#sskin'), sskinTxt = () => { sskin.textContent = 'SIDEARM SKIN: ' + SKINS.find(k => k.id === (S.skin[S.lastSide] || 'default')).name.toUpperCase(); };
+  sskin.onclick = () => { cycleSkin(S.lastSide); sskinTxt(); }; sskinTxt();
   // SKIN cycles the centred gun's unlocked skins; the hint names the next lock.
   function skinTxt(i = g.index) {
     const id = MAIN_GUNS[i], cur = S.skin[id] || 'default', nl = nextLock(S, id);
     skinBtn.textContent = 'SKIN: ' + SKINS.find(k => k.id === cur).name.toUpperCase();
     hint.textContent = nl ? `${nl.skin.name}: ${nl.more} more ${WEAPONS[id].name} win${nl.more > 1 ? 's' : ''}` : `All ${WEAPONS[id].name} skins unlocked`;
   }
-  skinBtn.onclick = () => {
-    const id = MAIN_GUNS[g.index], open = unlockedSkins(S, id), i = open.findIndex(k => k.id === (S.skin[id] || 'default')), nx = open[(i + 1) % open.length].id;
-    S.skin[id] = nx; saveSettings(S); skinTxt(); onSkin?.(id, nx);
-  };
+  const cycleSkin = id => { const open = unlockedSkins(S, id), i = open.findIndex(k => k.id === (S.skin[id] || 'default')), nx = open[(i + 1) % open.length].id; S.skin[id] = nx; saveSettings(S); return nx; };
+  skinBtn.onclick = () => { const id = MAIN_GUNS[g.index]; onSkin?.(id, cycleSkin(id)); skinTxt(); };
   skinTxt();
   lock.textContent = 'LOCK IN ' + gunName(g.index); lock.onclick = () => finish(MAIN_GUNS[g.index]);
   const tick = () => { bar.style.width = (t / TOTAL * 100) + '%'; pt.textContent = `AUTO-PICK ${gunName(g.index)} IN ${Math.max(0, Math.ceil(t))}s`; };
