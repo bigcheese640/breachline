@@ -107,3 +107,10 @@ Also: you're still learning Luau, so a game this size is a long project. Worker 
 ## 6. Recommendation
 
 Worth a **small, time-boxed test**, not a full port. Do step 1 (one-map shooting prototype, a few evenings) and see if the feel is good under Server Authority. Money is possible (skins sell well in this genre) but realistic income is low unless the game gets found: DevEx needs 30,000 Earned Robux, about 43,000 Robux spent by players. If the prototype feels good and friends enjoy it, build the MVP; otherwise keep Breachline as the web game.
+
+## 7. Checked later (22 Dec, main session)
+- **70% on passes: confirmed** on [Monetize your games](https://create.roblox.com/docs/en-us/monetize-experiences): "you earn 70% of the Robux spent" on your own passes.
+- **Creator Rewards (money with no shop):** 5 Robux a day for each "Active Spender" whose first three games that day include yours for 10+ minutes ([Creator Rewards](https://create.roblox.com/docs/creator-rewards.md)). Small, but it pays for playtime alone.
+- **Private servers:** you set a monthly Robux price; Roblox Plus subscribers get paid servers free and you still earn up to 100 Robux a month each, based on their time in them ([Private servers](https://create.roblox.com/docs/production/monetization/private-servers)). The % you keep per sale: still not found on the page.
+- **How games get found:** the Recommended for You sort ranks mainly on play-through rate (people who see the icon and click it), first-play bounce rate, play days per user and playtime per user ([Discovery FAQ](https://create.roblox.com/docs/discovery-faq)). So the icon/thumbnail and the first 2 minutes matter more than content count. Search ads and Ads Manager exist for paid promotion ([Monetize page](https://create.roblox.com/docs/en-us/monetize-experiences)).
+- **Lag and hits:** the Server Authority page's "latency compensation" is prediction + rollback of your own movement ([Server authority](https://create.roblox.com/docs/projects/server-authority)). I found nothing there on rewinding the other player for hit checks, so plan on building fair hit checks yourself. This is the main tech risk.
