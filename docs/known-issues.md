@@ -26,3 +26,4 @@
 - Touch menus: settings slider still says "Mouse"; the in-round hint/tip are hidden in touch mode.
 - Skins: sidearm wins are counted and sidearm skins unlock, but the pick screen can only equip main-gun skins (no sidearm SKIN button yet).
 - Skins: camo is UV-mapped per box face, so it stretches on long thin parts. FPS on medium not measured with numbers.
+- Kill feed/report: the bot's headshots are not tracked (its damage is a dice roll), so rival kills never show HEADSHOT. Online headshots come from the friend's claim. Only checked in a narrow (500 px) Chrome viewport; the window resize did not apply, so 1280x720 is unchecked.

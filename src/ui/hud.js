@@ -16,22 +16,30 @@ export class Hud {
 <div id="round" class="box"><b></b><small></small></div><canvas id="map"></canvas>
 <div id="vitals" class="box"><b></b><div id="bar"><i></i></div></div>
 <div id="ammo" class="box"><em></em><b></b><span></span></div>
-<div id="hint"></div><div id="toast"></div><div id="banner"><h2></h2><p></p></div>`;
+<div id="feed"></div><div id="hint"></div><div id="toast"></div><div id="banner"><h2></h2><p></p></div>`;
     const $ = s => root.querySelector(s);
     this.el = { arc: $('#arc'), vig: $('#vig'), scope: $('#scope'), xh: [...root.querySelectorAll('#xh i')], hm: $('#hm'), score: $('#score b'), round: $('#round b'), rsub: $('#round small'), map: $('#map'),
-      vit: $('#vitals b'), bar: $('#bar i'), wname: $('#ammo em'), ammo: $('#ammo b'), cover: $('#ammo span'), hint: $('#hint'), toast: $('#toast'), banner: $('#banner'), bh: $('#banner h2'), bp: $('#banner p') };
+      vit: $('#vitals b'), bar: $('#bar i'), wname: $('#ammo em'), ammo: $('#ammo b'), cover: $('#ammo span'), hint: $('#hint'), feed: $('#feed'), toast: $('#toast'), banner: $('#banner'), bh: $('#banner h2'), bp: $('#banner p') };
     this.hurt = { a: 0, t: 0 }; this.vig = 0; this.toastT = 0; this.lowFov = 78; this.arcDirty = false; this.mapLayer = null; this.mapVer = -1;
     this.el.map.width = this.el.map.height = 160;
     addEventListener('resize', () => { this.el.arc.width = innerWidth; this.el.arc.height = innerHeight; }); this.el.arc.width = innerWidth; this.el.arc.height = innerHeight;
   }
   show(on) { this.root.classList.toggle('off', !on); }
-  reset() { this.hurt.t = 0; this.vig = 0; this.toastT = 0; sty(this.el.toast, 'opacity', 0); this.el.hm.className = ''; }
+  reset() { this.el.feed.replaceChildren(); this.hurt.t = 0; this.vig = 0; this.toastT = 0; sty(this.el.toast, 'opacity', 0); this.el.hm.className = ''; }
   event(e) {
     const hm = this.el.hm;
     if (e.type === 'hit') { hm.className = ''; void hm.offsetWidth; hm.className = e.kill ? 'kill' : e.head ? 'head' : 'hit'; }
     else if (e.type === 'hurt') { this.hurt = { a: e.angle, t: 1 }; this.vig = 0.7; }
     else if (e.type === 'toast') { txt(this.el.toast, e.text); sty(this.el.toast, 'opacity', 1); this.toastT = 2.2; }
+    else if (e.type === 'roundEnd' && e.killGun) { // the game is read here, not stored: the HUD is the only thing that knows YOU / RIVAL / FRIEND
+      const them = this.game?.remote ? 'FRIEND' : 'RIVAL', gun = WEAPONS[e.killGun]?.name.toUpperCase() ?? '';
+      this.feed(e.won ? `YOU  [${gun}]  ${them}${e.head ? '  · HEADSHOT' : ''}` : `${them}  [${gun}]  YOU${e.head ? '  · HEADSHOT' : ''}`, e.won);
+    } else if (e.type === 'coverHit' && e.broke) this.feed(`COVER BREACHED · ${e.by === 'player' ? 'YOU' : this.game?.remote ? 'FRIEND' : 'RIVAL'}`, null);
     else if (e.type === 'roundStart') { this.hurt.t = 0; }
+  }
+  feed(text, mine) { // one line, fades after ~4 s (CSS), at most 3 on screen
+    const f = this.el.feed, d = document.createElement('div'); d.textContent = text; if (mine !== null) d.className = mine ? 'w' : 'l';
+    d.onanimationend = () => d.remove(); f.append(d); while (f.children.length > 3) f.firstChild.remove();
   }
   update(game, dt, fovDeg) {
     this.game = game;

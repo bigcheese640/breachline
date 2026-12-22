@@ -22,6 +22,9 @@ body{margin:0;background:var(--ink);color:#ddd;font-family:Arial,Helvetica,sans-
 #score{left:3.5vh;top:3.5vh;min-width:230px}#score b{color:#a7e1ca;font-size:15px}#score small,#round small{display:block;color:#a6b8b8;font-size:11px;margin-top:4px}
 #round{right:3.5vh;top:3.5vh;text-align:right}#round b{color:#f1dbab;font-size:15px}
 #map{position:absolute;right:3.5vh;top:calc(3.5vh + 62px);background:#101a20d9;padding:4px}
+#feed{position:absolute;right:3.5vh;top:calc(3.5vh + 62px + 176px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;font-weight:800}
+#feed div{background:#081316cf;padding:5px 10px;color:#cbd2c6;animation:feed 4s linear forwards}#feed .w{color:#a7e1ca}#feed .l{color:#ff896e}
+@keyframes feed{0%,80%{opacity:1}100%{opacity:0}}
 #vitals{left:3.5vh;bottom:3.5vh;min-width:230px}#vitals b{font-size:19px}
 #bar{height:6px;background:#344a4c;margin-top:6px}#bar i{display:block;height:100%;background:#a8dfc8}
 #ammo{right:3.5vh;bottom:3.5vh;text-align:right;min-width:230px;background:#081316df}#ammo b{font-size:26px;color:#ffe0a1}#ammo em,#ammo b{display:block}#ammo span{display:block;color:#cbd2c6;font-size:12px;margin-top:3px}#ammo em{font-style:normal;color:#a7e1ca;font-size:12px;letter-spacing:.1em}
@@ -53,6 +56,7 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .picks span{font-weight:400;opacity:.8}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font:13px ui-monospace,monospace;color:#cbd2c6;margin:16px 0}
 .stats b{color:#ffe0a1}
+.rounds{width:100%;border-collapse:collapse;font:12px ui-monospace,monospace;color:#cbd2c6;margin:0 0 6px}.rounds th{color:#8fa3a6;font-weight:400;text-align:left;padding:2px 8px 4px 0}.rounds td{padding:3px 8px 3px 0;border-top:1px solid #ffffff14}.rounds .w{color:#a7e1ca}.rounds .l{color:#ff896e}
 
 /* ---- gallery slider (maps + guns) ---- */
 .wide{width:min(1180px,100%);min-width:0;text-align:center}
