@@ -133,3 +133,4 @@ body.touch #hint,body.touch #tip{display:none}
 @media (orientation:portrait){body.touch #rotate{display:flex}}
 body.touch .card button,body.touch .actions button{min-height:48px}
 body.touch #overlay input{font-size:18px}
+.skin-new{color:#ffd45e!important;font-weight:700;letter-spacing:.06em;margin:10px 0 0!important}

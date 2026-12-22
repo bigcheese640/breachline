@@ -4,6 +4,7 @@ import { WEAPONS, MAIN_GUNS, SIDEARMS } from '../logic/weapons.js';
 import { saveSettings, GFX_IDS } from '../settings.js';
 import { MAP_LIST } from '../logic/maps/index.js';
 import { createGallery } from './gallery.js';
+import { SKINS, unlockedSkins, nextLock } from '../logic/skins.js';
 
 const overlay = document.querySelector('#overlay');
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -61,24 +62,37 @@ export function gunStats(w) {
   return [['Damage', c(perShot / 90)], ['Fire rate', c(1 / w.fireDelay / 15)], ['Range', c(w.falloffEnd / 40)], ['Mobility', c((w.moveMult - 0.7) / 0.5)], ['Mag size', c(w.mag / 25)]];
 }
 // Weapon gallery between rounds. Last pick pre-selected. Auto-picks the centred gun when the 10 s run out. Returns a cancel function.
-export function showPick(S, game, { onPick }) {
+export function showPick(S, game, { onPick, onSkin }) {
   const TOTAL = 10; let t = TOTAL, done = false;
   show(`<section class="wide"><div class="eyebrow">ROUND ${game.round} &middot; SCORE ${game.wins}&ndash;${game.losses}</div><h2>CHOOSE YOUR GUN</h2><div id="gal"></div>
 <div class="timer" role="timer"><i id="tbar"></i><span id="pt"></span></div>
-<div class="actions"><button id="side" class="alt"></button><button id="lock">LOCK IN</button></div>
+<div class="actions"><button id="skin" class="alt"></button><button id="side" class="alt"></button><button id="lock">LOCK IN</button></div>
+<p class="small" id="skinHint"></p>
 <p class="small">Sidearm on your hip (2) &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to lock in</p></section>`);
   const lock = overlay.querySelector('#lock'), bar = overlay.querySelector('#tbar'), pt = overlay.querySelector('#pt');
+  const skinBtn = overlay.querySelector('#skin'), hint = overlay.querySelector('#skinHint');
   const gunName = i => WEAPONS[MAIN_GUNS[i]].name.toUpperCase();
   const finish = id => { if (done) return; done = true; clearInterval(iv); g.destroy(); S.lastGun = id; saveSettings(S); onPick(id, S.lastSide); };
   const g = createGallery(overlay.querySelector('#gal'), {
     items: MAIN_GUNS.map(id => WEAPONS[id]), index: Math.max(0, MAIN_GUNS.indexOf(S.lastGun)), label: 'Guns', noun: 'gun',
-    onChange: (_, i) => { lock.textContent = 'LOCK IN ' + gunName(i); }, onSelect: w => finish(w.id),
+    onChange: (_, i) => { lock.textContent = 'LOCK IN ' + gunName(i); skinTxt(i); }, onSelect: w => finish(w.id),
     render: w => `<div class="shot gun">${img('gun', w.id, 'Rendered ' + w.name)}</div><h3>${w.name}</h3><p class="role">${w.role}</p>
 <div class="bars">${gunStats(w).map(([n, v]) => `<div class="bar"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('')}</div>
 <small>${w.damage}${w.pellets > 1 ? '&times;' + w.pellets : ''} dmg &middot; ${Math.round(60 / w.fireDelay)} rpm &middot; mag ${w.mag}</small>`,
   });
   const side = overlay.querySelector('#side'), sideTxt = () => { side.textContent = 'SIDEARM: ' + WEAPONS[S.lastSide].name.toUpperCase(); };
   side.onclick = () => { S.lastSide = SIDEARMS[(SIDEARMS.indexOf(S.lastSide) + 1) % SIDEARMS.length]; saveSettings(S); sideTxt(); }; sideTxt();
+  // SKIN cycles the centred gun's unlocked skins; the hint names the next lock.
+  function skinTxt(i = g.index) {
+    const id = MAIN_GUNS[i], cur = S.skin[id] || 'default', nl = nextLock(S, id);
+    skinBtn.textContent = 'SKIN: ' + SKINS.find(k => k.id === cur).name.toUpperCase();
+    hint.textContent = nl ? `${nl.skin.name}: ${nl.more} more ${WEAPONS[id].name} win${nl.more > 1 ? 's' : ''}` : `All ${WEAPONS[id].name} skins unlocked`;
+  }
+  skinBtn.onclick = () => {
+    const id = MAIN_GUNS[g.index], open = unlockedSkins(S, id), i = open.findIndex(k => k.id === (S.skin[id] || 'default')), nx = open[(i + 1) % open.length].id;
+    S.skin[id] = nx; saveSettings(S); skinTxt(); onSkin?.(id, nx);
+  };
+  skinTxt();
   lock.textContent = 'LOCK IN ' + gunName(g.index); lock.onclick = () => finish(MAIN_GUNS[g.index]);
   const tick = () => { bar.style.width = (t / TOTAL * 100) + '%'; pt.textContent = `AUTO-PICK ${gunName(g.index)} IN ${Math.max(0, Math.ceil(t))}s`; };
   const iv = setInterval(() => { t -= 0.1; if (t <= 0) finish(MAIN_GUNS[g.index]); else tick(); }, 100); tick();
@@ -97,11 +111,12 @@ export function showDeploy({ onGo, online = false }) {
   bind('#go', onGo).focus();
 }
 
-export function showReport(game, { onAgain, onMenu, online = false }) {
+export function showReport(game, { onAgain, onMenu, online = false, unlocks = [] }) {
   const s = game.stats, won = game.wins >= 3, acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / MATCH REPORT</div><h2>${won ? 'MATCH WON' : 'MATCH LOST'}</h2>
 <p>${won ? 'Victory secured.' : 'Ready for another duel?'} (${online ? 'online vs friend' : DIFFICULTIES[game.difficulty].label})</p>
 <div class="stats"><span>Rounds <b>${game.wins} – ${game.losses}</b></span><span>Accuracy <b>${acc}%</b></span><span>Headshots <b>${s.headshots}</b></span><span>Shots fired <b>${s.shots}</b></span><span>Damage dealt <b>${Math.round(s.dealt)}</b></span><span>Damage taken <b>${Math.round(s.taken)}</b></span></div>
+${unlocks.map(u => `<p class="skin-new">NEW SKIN: ${WEAPONS[u.gun].name} &middot; ${u.skin.name}</p>`).join('')}
 <button id="again">PLAY AGAIN</button><button id="menu" class="alt">MAIN MENU</button></section>`);
   bind('#again', onAgain).focus(); bind('#menu', onMenu);
 }

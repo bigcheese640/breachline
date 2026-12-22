@@ -24,3 +24,5 @@
 - Online: Alex confirmed a real online match works (22 Dec). Previously only tested between two Chrome tabs on one Mac, served over http; untested on Safari, on file:// (double-click), and across two real home networks. Strict networks (school/work) may block the connection (no relay server).
 - Touch is untested on a real phone. Watch on iOS Safari: pointer events/`touch-action` quirks (touchmove preventDefault is added as a backup), 100vw/100vh vs the address bar, no fullscreen API on iPhone, audio needs a first tap (initAudio runs on deploy), notch safe areas (only `viewport-fit=cover` set, no insets), WebGL load on old phones. Look sensitivity (x1.6 in main.js) and button positions are guesses.
 - Touch menus: settings slider still says "Mouse"; the in-round hint/tip are hidden in touch mode.
+- Skins: sidearm wins are counted and sidearm skins unlock, but the pick screen can only equip main-gun skins (no sidearm SKIN button yet).
+- Skins: camo is UV-mapped per box face, so it stretches on long thin parts. FPS on medium not measured with numbers.

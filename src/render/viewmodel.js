@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { applySkin, tickSkins } from './skins.js';
 // First-person guns (distinct shapes). Each faces -Z, muzzle at the -Z end. Built from boxes/cylinders only.
 const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.6, metalness: 0.35, ...extra });
 const steel = M(0x2b3034), dark = M(0x15181a), wood = M(0x6b4a2c, { metalness: 0.05 }), olive = M(0x4a5240), sleeve = M(0x4f5f4a, { metalness: 0 }), skin = M(0xd9a679, { metalness: 0 }), glass = M(0x66b8d8, { emissive: 0x113344 }), redDot = new THREE.MeshBasicMaterial({ color: 0xff2a1a }), glow = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
-function part(g, geo, m, x, y, z, rot) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (rot) o.rotation.set(...rot); g.add(o); return o; }
+const BODY = new Set([steel, olive, wood]); // the parts a skin repaints (hands, sights and magazines stay)
+function part(g, geo, m, x, y, z, rot) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (BODY.has(m)) { o.userData.base = m; (g.userData.body ||= []).push(o); } if (rot) o.rotation.set(...rot); g.add(o); return o; }
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (r, l, n = 10) => new THREE.CylinderGeometry(r, r, l, n);
 const X = Math.PI / 2;
 
@@ -77,7 +79,7 @@ const BUILD = {
 const ADS = { rifle: { y: 0.098, z: -0.3 }, smg: { y: 0.112, z: -0.33 }, shotgun: { y: 0.066, z: -0.47 }, pistol: { y: 0.07, z: -0.36 }, sniper: { y: 0.1, z: -0.2 }, burst: { y: 0.1, z: -0.3 }, marksman: { y: 0.09, z: -0.28 }, lmg: { y: 0.12, z: -0.3 }, revolver: { y: 0.09, z: -0.36 } };
 const HIP = { lmg: { x: 0.05, y: -0.05 } }; // bulky guns sit lower and wider at the hip so they don't cover the screen
 // Just the gun (no hands), for the weapon gallery pictures.
-export function gunModel(id) { const g = new THREE.Group(); BUILD[id](g); return g; }
+export function gunModel(id, skin) { const g = new THREE.Group(); BUILD[id](g); applySkin(g, skin); return g; }
 
 export function makeViewModel() {
   const root = new THREE.Group(), guns = {}, flash = new THREE.Group();
@@ -94,10 +96,11 @@ export function makeViewModel() {
   const st = { cur: null, kick: 0, ads: 0, bob: 0, reload: 0, swap: 0, mv: 0 };
   return {
     root, guns, flash,
+    setSkin(id, skin) { if (guns[id]) applySkin(guns[id], skin); },
     // p: game.player, w: weapon def; flashT > 0 while the muzzle flash shows
     update(p, w, dt, flashT) {
       if (st.cur !== w.id) { if (st.cur) guns[st.cur].visible = false; st.cur = w.id; guns[w.id].visible = true; }
-      const g = guns[w.id];
+      const g = guns[w.id]; tickSkins(performance.now() / 1000);
       st.ads += ((p.ads ? 1 : 0) - st.ads) * Math.min(1, dt * 12);
       st.kick += (p.recoil - st.kick) * Math.min(1, dt * 30);
       st.bob = p.walk; st.mv += ((p.moving ? (p.sprint ? 1.6 : 1) : 0) - st.mv) * Math.min(1, dt * 10); const moving = st.mv, a = 1 - st.ads * 0.85; // eased, so starting/stopping doesn't snap the gun

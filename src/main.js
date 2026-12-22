@@ -8,7 +8,8 @@ import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, showOn
 import { NetSync } from './logic/netsync.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
-import { MAIN_GUNS } from './logic/weapons.js';
+import { MAIN_GUNS, WEAPONS } from './logic/weapons.js';
+import { recordWin } from './logic/skins.js';
 import { initAudio, playEvent } from './audio.js';
 import { initTouch } from './ui/touch.js';
 import { aimError, lookScale, pullStep } from './logic/aimassist.js';
@@ -20,6 +21,7 @@ const mapDef = MAPS[S.lastMap] || MAP_LIST[0];
 const game = new Game({ mapDef, difficulty: S.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
 const renderer = new Renderer(canvas, S.gfx); renderer.setMap(game.world, mapDef.theme);
 const hud = new Hud(document.querySelector('#hud')), tips = new Tips(document.querySelector('#hud'));
+let unlocks = []; // skins unlocked since the match began (listed on the report)
 let state = 'menu', last = 0, cancelPick = null, holdT = 0, online = null; // state: menu | pick | hold (round built, waiting for the click that gives mouse lock) | playing | paused | report; online = { link, sync } during an online match
 const keys = {}, mouse = { fire: false, ads: false };
 // Touch mode: on for a coarse main pointer, on the first finger, or (dev) #touch. No pointer lock there: rounds start straight away.
@@ -50,11 +52,11 @@ function startMatch(map = game.mapDef, practice = false) {
   const diff = practice ? 'rookie' : S.difficulty;
   if (map.id !== game.mapDef.id) { game.loadMap(map, diff); renderer.setMap(game.world, map.theme); } else game.newMatch(diff);
   game.practice = practice;
-  hud.show(true); hud.reset(); tips.reset(); enterPick();
+  unlocks = []; hud.show(true); hud.reset(); tips.reset(); enterPick();
 }
 function enterPick() {
   state = 'pick'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
-  cancelPick = showPick(S, game, { onPick: (id, side) => {
+  cancelPick = showPick(S, game, { onSkin: (id, skin) => renderGunPreviews([id], (g, url) => setPreview('gun', g, url), renderer.q, { [id]: skin }), onPick: (id, side) => {
     if (!online) { game.pick(id, undefined, side); hold(); return; }
     online.sync.pickLocal(id); if (game.phase === 'pick') showWait({ title: 'WAITING FOR FRIEND', text: 'Your gun is locked in. The round starts when your friend has picked too.' }); // onStart (hold) takes over when both are in
   } });
@@ -73,10 +75,10 @@ function pause() {
 }
 function endMatch() {
   state = 'report'; document.exitPointerLock?.(); hud.show(false);
-  if (online) showReport(game, { online: true, onAgain: () => { showWait({ title: 'WAITING FOR FRIEND', text: 'Rematch on the same map starts when your friend clicks PLAY AGAIN too.', onCancel: toMenu, cancelLabel: 'LEAVE' }); online.sync.wantAgain(); }, onMenu: toMenu });
+  if (online) showReport(game, { online: true, unlocks, onAgain: () => { showWait({ title: 'WAITING FOR FRIEND', text: 'Rematch on the same map starts when your friend clicks PLAY AGAIN too.', onCancel: toMenu, cancelLabel: 'LEAVE' }); online.sync.wantAgain(); }, onMenu: toMenu });
   else {
     const won = game.wins >= 3, r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); won ? r.w++ : r.l++; S.tips = false; saveSettings(S); // tips are for the first match only
-    showReport(game, { onAgain: () => { startMatch(); }, onMenu: toMenu });
+    showReport(game, { unlocks, onAgain: () => { startMatch(); }, onMenu: toMenu });
   }
 }
 
@@ -97,7 +99,7 @@ function joinGame(raw) {
 function startOnline(link, host, map) {
   const sync = new NetSync(game, host, s => link.send(s), {
     onHello: id => beginOnline(MAPS[id]), onStart: hold, onLeave: friendLeft,
-    onRestart: () => { hud.reset(); enterPick(); },
+    onRestart: () => { unlocks = []; hud.reset(); enterPick(); },
   });
   online = { link, sync }; link.onMessage = raw => online?.sync.receive(raw); link.onClose = friendLeft;
   if (host) { sync.hello(map.id); beginOnline(map); } else showWait({ title: 'CONNECTED', text: 'Getting the map from your friend…' });
@@ -105,7 +107,7 @@ function startOnline(link, host, map) {
 function beginOnline(map) { // host picks the map; both sides load it, then the usual gun pick starts the round
   initAudio(); game.practice = false;
   if (map.id !== game.mapDef.id) { game.loadMap(map); renderer.setMap(game.world, map.theme); } else game.newMatch();
-  hud.show(true); hud.reset(); tips.reset(); enterPick();
+  unlocks = []; hud.show(true); hud.reset(); tips.reset(); enterPick();
 }
 function closeOnline(tell) { const o = online; if (!o) return; online = null; game.remote = false; game.slot = 0; if (tell) o.sync.bye(); o.link.close(); }
 function friendLeft() {
@@ -153,7 +155,11 @@ function readInput(dt) {
 }
 function drain() {
   for (const e of game.events) {
-    if (e.type === 'roundStart') renderer.newRound();
+    if (e.type === 'roundStart') { renderer.newRound(); for (const k of ['main', 'pistol']) { const id = game.player.guns[k].id; renderer.vm.setSkin(id, S.skin[id]); } }
+    if (e.type === 'roundEnd' && e.won && !game.practice) { // practice rounds never count toward skins
+      const got = recordWin(S, e.main, e.kill); saveSettings(S);
+      for (const u of got) { unlocks.push(u); game.toast(`NEW SKIN: ${WEAPONS[u.gun].name} · ${u.skin.name}`); }
+    }
     playEvent(e, game); renderer.onEvent(e, game); hud.event(e);
   }
   game.events.length = 0;
@@ -181,7 +187,7 @@ function frame(t) {
 }
 toMenu(); requestAnimationFrame(frame);
 // Gallery pictures: render each map and gun once, right after the menu is up.
-setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url), renderer.q); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url), renderer.q); }, 30);
+setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url), renderer.q, S.skin); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url), renderer.q); }, 30);
 
 // Dev-only handle for console testing: __bl.startMatch('elite', 'docks'); __bl.pick('sniper'); __bl.nearBot(); __bl.game.bot ...
 if (import.meta.env.DEV) {

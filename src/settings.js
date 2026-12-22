@@ -1,6 +1,7 @@
 import { DIFF_IDS } from './logic/bot.js';
 import { MAIN_GUNS, SIDEARMS } from './logic/weapons.js';
 import { MAPS } from './logic/maps/index.js';
+import { cleanProgress } from './logic/skins.js';
 const KEY = 'breachline3d';
 export const GFX_IDS = ['high', 'medium', 'low'];
 // Read from localStorage and validate every field; anything odd falls back to a default.
@@ -18,6 +19,7 @@ export function loadSettings() {
     gfx: GFX_IDS.includes(raw.gfx) ? raw.gfx : (matchMedia('(pointer: coarse)').matches ? 'low' : devicePixelRatio > 1.5 ? 'medium' : 'high'),
     tips: raw.tips !== false, // on for a first launch (nothing saved yet)
     record,
+    ...cleanProgress(raw.wins, raw.skin), // wins: round wins per gun; skin: equipped skin per gun
   };
 }
-export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, lastGun: s.lastGun, lastSide: s.lastSide, lastMap: s.lastMap, gfx: s.gfx, tips: s.tips, record: s.record })); } catch { /* ignore */ } }
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, lastGun: s.lastGun, lastSide: s.lastSide, lastMap: s.lastMap, gfx: s.gfx, tips: s.tips, record: s.record, wins: s.wins, skin: s.skin })); } catch { /* ignore */ } }
