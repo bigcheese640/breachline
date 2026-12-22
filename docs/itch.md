@@ -30,3 +30,6 @@ Controls
 - On phones and tablets there are on-screen controls (play in landscape)
 
 Made with three.js. The source code is on GitHub: https://github.com/bigcheese640/breachline
+
+## Updating the build
+- Uploading a new `breachline-web.zip` with the same name replaces the old file, but it comes in with "This file will be played in the browser" unticked: tick it and Save straight away, or the page has no Run game button. itch can take ~1 min to show "Run game" again.
