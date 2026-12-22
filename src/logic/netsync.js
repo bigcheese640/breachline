@@ -108,7 +108,7 @@ export class NetSync {
         this.lastN = m.n; break;
       }
       case 'hit': // capped at the friend's main gun or pistol (it may have swapped a moment ago)
-        if (g.phase === 'live' && b) g.hurtPlayer(b, Math.min(m.dmg, Math.max(maxShot(WEAPONS[b.wid], m.head), maxShot(WEAPONS.pistol, m.head)))); break;
+        if (g.phase === 'live' && b) g.hurtPlayer(b, Math.min(m.dmg, Math.max(maxShot(WEAPONS[b.wid], m.head), maxShot(WEAPONS.pistol, m.head))), m.head); break;
       case 'cover':
         if (W.isCover(m.i % W.W, (m.i / W.W) | 0)) g.emit({ type: 'coverHit', i: m.i, broke: W.damageCover(m.i, Math.min(m.dmg, 100)), by: 'bot', remote: true });
         break;

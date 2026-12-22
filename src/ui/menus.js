@@ -98,10 +98,13 @@ export function showDeploy({ onGo, online = false }) {
 }
 
 export function showReport(game, { onAgain, onMenu, online = false }) {
-  const s = game.stats, won = game.wins >= 3, acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
+  const s = game.stats, won = game.wins >= 3, nm = id => (WEAPONS[id]?.name || '–').toUpperCase(), them = online ? 'FRIEND' : 'RIVAL',
+    best = Object.entries(s.byGun).sort((a, b) => b[1] - a[1])[0],
+    rows = s.rounds.map(r => `<tr><td>${r.round}</td><td class="${r.won ? 'w' : 'l'}">${r.won ? 'WON' : 'LOST'}</td><td>${nm(r.gun)}</td><td>${r.killGun ? (r.won ? 'YOU' : them) + ' · ' + nm(r.killGun) + (r.head ? ' · HEAD' : '') : '–'}</td></tr>`).join(''), acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / MATCH REPORT</div><h2>${won ? 'MATCH WON' : 'MATCH LOST'}</h2>
 <p>${won ? 'Victory secured.' : 'Ready for another duel?'} (${online ? 'online vs friend' : DIFFICULTIES[game.difficulty].label})</p>
-<div class="stats"><span>Rounds <b>${game.wins} – ${game.losses}</b></span><span>Accuracy <b>${acc}%</b></span><span>Headshots <b>${s.headshots}</b></span><span>Shots fired <b>${s.shots}</b></span><span>Damage dealt <b>${Math.round(s.dealt)}</b></span><span>Damage taken <b>${Math.round(s.taken)}</b></span></div>
+<div class="stats"><span>Rounds <b>${game.wins} – ${game.losses}</b></span><span>Accuracy <b>${acc}%</b></span><span>Headshots <b>${s.headshots}</b></span><span>Shots fired <b>${s.shots}</b></span><span>Damage dealt <b>${Math.round(s.dealt)}</b></span><span>Damage taken <b>${Math.round(s.taken)}</b></span><span>Best gun <b>${best ? nm(best[0]) + ' (' + Math.round(best[1]) + ')' : '–'}</b></span><span>Longest kill <b>${s.longest ? s.longest.toFixed(1) + ' m' : '–'}</b></span></div>
+<table class="rounds"><tr><th>Rd</th><th>Result</th><th>Your gun</th><th>Killing shot</th></tr>${rows}</table>
 <button id="again">PLAY AGAIN</button><button id="menu" class="alt">MAIN MENU</button></section>`);
   bind('#again', onAgain).focus(); bind('#menu', onMenu);
 }
