@@ -1,4 +1,4 @@
-# itch.io page (Alex uploads this himself)
+# itch.io page (Alex uploads it)
 
 ## Settings
 - **Title:** Breachline
@@ -14,24 +14,19 @@
 
 ## Description (paste this)
 
-**Breachline** is a fast 1v1 shooter you play right in your browser. No download, no account.
+Breachline is a 1v1 shooter that runs in your browser, with nothing to download and no account needed. Each round you pick a gun, and the first to win three rounds takes the match.
 
-Pick a gun each round, use cover, and be the first to win three rounds.
+You can play against a bot on Rookie, Standard, Veteran or Elite. To play a friend online, one of you hosts and gets a 4-character room code, and the other types it in. There's also a practice mode with endless rounds against a bot that barely hurts, for learning the maps.
 
-**Play your way**
-- **Vs the bot**: four difficulties, from Rookie to Elite
-- **Online vs a friend**: one of you hosts and gets a 4-letter room code, the other types it in
-- **Practice**: endless rounds against a bot that barely hurts, to learn the maps
+There are 9 maps: Industrial, Night Docks, Snow Outpost, Rooftops, Underground Lab, Desert Market, Train Yard, Office Tower and Jungle Temple.
 
-**9 maps**: Industrial, Night Docks, Snow Outpost, Rooftops, Underground Lab, Desert Market, Train Yard, Office Tower, Jungle Temple
+You get 7 main guns (Rifle, SMG, Shotgun, Sniper, Burst Rifle, Marksman and LMG) and a sidearm, either a Pistol or a Revolver.
 
-**7 main guns + 2 sidearms**: Rifle, SMG, Shotgun, Sniper, Burst Rifle, Marksman, LMG, plus a Pistol or Revolver
+Winning rounds with a gun unlocks camo skins for it, up to Gold and Glow.
 
-**Unlock skins**: win rounds with a gun to earn its camo, all the way up to Gold and Glow.
+Controls
+- WASD move, Shift sprint, mouse to look, left click to fire, right click to aim
+- R reload, 1 / 2 / Q / mouse wheel to switch guns, E to deploy cover, Esc to pause
+- On phones and tablets there are on-screen controls (play in landscape)
 
-**Controls**
-- WASD move · Shift sprint · Mouse look · Left click fire · Right click aim
-- R reload · 1 / 2 / Q / wheel switch gun · E deploy cover · Esc pause
-- Phones and tablets: on-screen controls (landscape)
-
-Made with three.js. Source code: https://github.com/bigcheese640/breachline
+Made with three.js. The source code is on GitHub: https://github.com/bigcheese640/breachline
