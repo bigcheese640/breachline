@@ -27,10 +27,10 @@ export async function renderMapPreviews(maps, onImage, q) {
   gl.dispose(); gl.forceContextLoss();
 }
 // Side-on 3/4 view of each gun on a transparent background.
-export async function renderGunPreviews(ids, onImage, q) {
+export async function renderGunPreviews(ids, onImage, q, skins = {}) { // skins: equipped skin id per gun
   const gl = makeGl(640, 300, true, q);
   for (const id of ids) {
-    const scene = new THREE.Scene(), g = gunModel(id); scene.add(g);
+    const scene = new THREE.Scene(), g = gunModel(id, skins[id]); scene.add(g);
     scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3a3f4a, 1.7));
     const key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(2, 3, 2); scene.add(key);
     const rim = new THREE.DirectionalLight(0x7fd0ff, 2.2); rim.position.set(-3, 1.5, -2); scene.add(rim);

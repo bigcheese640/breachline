@@ -106,3 +106,5 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .bigcode{font:800 64px ui-monospace,monospace;letter-spacing:.25em;color:var(--amber);margin:8px 0 12px;user-select:all}
 input.code{font:800 40px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase;width:5.4em;padding:8px 12px;margin:10px 0;background:#0b1a1f;color:#fff4d8;border:2px solid #2b3c40;text-align:center}
 input.code:focus{outline:2px solid var(--amber)}
+
+.skin-new{color:#ffd45e!important;font-weight:700;letter-spacing:.06em;margin:10px 0 0!important}

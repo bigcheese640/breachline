@@ -22,3 +22,5 @@
 - 21 Dec merge (guns + maps + online): the 4 new bot guns made the new maps harder, so botAim was retuned (Desert 0.7, Yard 0.82, Office 0.87, Jungle 0.85). Office Tower is allowed a 40-point gun gap in the sim (`gunSpread: 40`) because the sniper is meant to be weak indoors. Industrial has `botAim 0.9` (from the guns branch).
 - Online always uses the pistol as sidearm (the revolver choice is ignored online), because the other player only learns your main gun.
 - Online: Alex confirmed a real online match works (22 Dec). Previously only tested between two Chrome tabs on one Mac, served over http; untested on Safari, on file:// (double-click), and across two real home networks. Strict networks (school/work) may block the connection (no relay server).
+- Skins: sidearm wins are counted and sidearm skins unlock, but the pick screen can only equip main-gun skins (no sidearm SKIN button yet).
+- Skins: camo is UV-mapped per box face, so it stretches on long thin parts. FPS on medium not measured with numbers.

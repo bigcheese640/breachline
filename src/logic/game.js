@@ -50,7 +50,7 @@ export class Game {
     if (this.phase !== 'live') return;
     this.phase = 'roundEnd'; this.roundWon = won; this.timer = ROUND_END_TIME;
     won ? this.wins++ : this.losses++;
-    this.emit({ type: 'roundEnd', won });
+    this.emit({ type: 'roundEnd', won, main: this.player.guns.main.id, kill: this.gun.id }); // main/kill: which guns get the win (skins)
   }
   get matchOver() { return !this.practice && (this.wins >= FIRST_TO || this.losses >= FIRST_TO); }
   get matchPoint() { return !this.practice && (this.wins === FIRST_TO - 1 || this.losses === FIRST_TO - 1); }
