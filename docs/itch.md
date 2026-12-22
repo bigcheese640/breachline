@@ -9,7 +9,7 @@
 - **Genre:** Shooter
 - **Tags:** fps, shooter, 1v1, multiplayer, low-poly, browser, three-js, singleplayer, arena-shooter
 - **Cover image:** `itch/cover.png` (630 × 500)
-- **Screenshots:** `itch/shot-*.png`
+- **Screenshots:** `itch/shot-*.jpg` (desert, jungle, gun pick with skins)
 - **Short description:** Fast 1v1 FPS duels in your browser. Beat the bot or a friend online with a room code.
 
 ## Description (paste this)
