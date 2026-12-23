@@ -29,3 +29,4 @@
 - 22 Dec: itch.io page is Public at https://breachline.itch.io/breachline (free, plays in browser; classification: online 1–2 players, keyboard/mouse/touch). Next: real phone test, playtest new maps/guns.
 - 22 Dec (later): phone fixes after Alex's iPhone test (menus were squashed): compact layout under 540 px tall, minimap top-left and kill feed top-centre in touch mode, keyboard list hidden on touch. SIDEARM SKIN button on the pick screen. Slider renamed "Look speed". Roblox research in docs/roblox-research.md (verdict: small time-boxed prototype first).
 - 22 Dec: first itch devlog posted ("Phone fixes and sidearm skins", General Update): https://breachline.itch.io/breachline/devlog/1895414/phone-fixes-and-sidearm-skins. Plan: one post per real update only.
+- 23 Dec: itch pricing switched to "$0 or donate" (suggested $2, skippable; Alex set up itch payouts). Browser play unaffected (Run game still there logged out). Alex has made a CrazyGames developer account.
