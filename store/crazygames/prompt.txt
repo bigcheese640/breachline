@@ -1,0 +1,14 @@
+Make 3 game cover images for my browser game "Breachline" for the CrazyGames store, and save them in this folder as PNG files with these EXACT pixel sizes:
+- cover-landscape.png  1920x1080
+- cover-portrait.png   800x1200
+- cover-square.png     800x800
+
+Look: match the attached references (ref-itch-cover.png = my current cover, ref-ingame.jpg = real gameplay). Low-poly, flat-shaded, chunky blocky 3D style, warm sandy desert arena with wooden crates, tall brown walls with red trim, low-poly round trees, deep blue sky. Bright, clean, readable at small size.
+
+Scene (same idea in all 3, so they're recognisable as one game): one blocky soldier (same style as the game: brown-red shirt, grey vest, dark trousers, simple square head) crouched behind a thick deployable steel cover shield in the middle of the arena, leaning out and aiming a chunky rifle with a tiger-stripe orange/black camo skin. A hint of motion: a couple of tracer lines or sparks hitting the shield. Dramatic, slightly low camera angle.
+
+Text: ONLY the word BREACHLINE as a big bold title, in the same chunky cream/white letters with a dark outline as ref-itch-cover.png. No other words at all (no subtitle, no "1v1", no "play now", no "new").
+
+Rules from the store: no borders or frames, no icons or logos, no store badges, not blurry or pixelated, nothing copied from other games. Keep the title and the soldier away from the very edges so nothing gets cropped. Arrange each image for its shape (title on top in portrait, title on one side or top in landscape).
+
+After saving, check each file's pixel size with a script and fix any that are wrong. Reply with the three file names and sizes.
