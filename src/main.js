@@ -7,6 +7,7 @@ import { Tips } from './ui/tips.js';
 import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, showOnline, showJoinCode, showWait, hideOverlay, setPreview } from './ui/menus.js';
 import { NetSync } from './logic/netsync.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
+import { initCG, cgRoom, cgLeft, cgInviteLink } from './crazygames.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS, WEAPONS } from './logic/weapons.js';
 import { recordWin } from './logic/skins.js';
@@ -83,17 +84,22 @@ function endMatch() {
 }
 
 // --- online 1v1 (room code over PeerJS; rules in logic/netsync.js)
-function onlineMenu() { showOnline({ onBack: toMenu, onHost: () => showMaps(S, { online: true, onBack: onlineMenu, onPlay: hostGame }), onJoin: () => showJoinCode({ onBack: onlineMenu, onJoin: joinGame }) }); }
+function onlineMenu() { cgLeft(); showOnline({ onBack: toMenu, onHost: () => showMaps(S, { online: true, onBack: onlineMenu, onPlay: hostGame }), onJoin: () => showJoinCode({ onBack: onlineMenu, onJoin: joinGame }) }); }
 function hostGame(map) {
   S.lastMap = map.id; saveSettings(S);
+  let room = '';
   const cancel = hostRoom({
-    onCode: code => showWait({ title: 'YOUR ROOM CODE', big: code, text: 'Tell your friend: ONLINE, then JOIN, then type this code. Waiting for friend…', onCancel: () => { cancel(); onlineMenu(); } }),
-    onJoin: link => startOnline(link, true, map), onError: m => showWait({ title: 'COULDN\'T START A ROOM', text: m, onCancel: onlineMenu, cancelLabel: 'BACK' }),
+    onCode: code => {
+      room = code; cgRoom(code, true); const link = cgInviteLink(code); // CrazyGames build only; null elsewhere
+      showWait({ title: 'YOUR ROOM CODE', big: code, text: link ? 'Send your friend an invite link, or tell them: ONLINE, then JOIN, then type this code. Waiting for friend…' : 'Tell your friend: ONLINE, then JOIN, then type this code. Waiting for friend…', onCancel: () => { cancel(); onlineMenu(); },
+        extra: link && { label: 'COPY INVITE LINK', onClick: b => navigator.clipboard.writeText(link).then(() => { b.textContent = 'LINK COPIED'; }, () => { b.textContent = 'COPY BLOCKED: USE INVITE BELOW THE GAME'; }) } });
+    },
+    onJoin: link => { cgRoom(room, false); startOnline(link, true, map); }, onError: m => showWait({ title: 'COULDN\'T START A ROOM', text: m, onCancel: onlineMenu, cancelLabel: 'BACK' }),
   });
   showWait({ title: 'CONNECTING…', text: 'Opening your room.', onCancel: () => { cancel(); onlineMenu(); } });
 }
 function joinGame(raw) {
-  const code = cleanCode(raw), cancel = joinRoom(code, { onOpen: link => startOnline(link, false), onError: m => showWait({ title: 'COULDN\'T JOIN', text: m, onCancel: onlineMenu, cancelLabel: 'BACK' }) });
+  const code = cleanCode(raw), cancel = joinRoom(code, { onOpen: link => { cgRoom(code, false); startOnline(link, false); }, onError: m => showWait({ title: 'COULDN\'T JOIN', text: m, onCancel: onlineMenu, cancelLabel: 'BACK' }) });
   showWait({ title: 'CONNECTING…', text: 'Joining room ' + code + '…', onCancel: () => { cancel(); onlineMenu(); } });
 }
 function startOnline(link, host, map) {
@@ -109,7 +115,7 @@ function beginOnline(map) { // host picks the map; both sides load it, then the 
   if (map.id !== game.mapDef.id) { game.loadMap(map); renderer.setMap(game.world, map.theme); } else game.newMatch();
   unlocks = []; hud.show(true); hud.reset(); tips.reset(); enterPick();
 }
-function closeOnline(tell) { const o = online; if (!o) return; online = null; game.remote = false; game.slot = 0; if (tell) o.sync.bye(); o.link.close(); }
+function closeOnline(tell) { cgLeft(); const o = online; if (!o) return; online = null; game.remote = false; game.slot = 0; if (tell) o.sync.bye(); o.link.close(); }
 function friendLeft() {
   if (!online) return;
   closeOnline(false); cancelPick?.(); clearTimeout(holdT); state = 'menu'; mouse.fire = mouse.ads = false; document.exitPointerLock?.(); hud.show(false);
@@ -186,6 +192,12 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 toMenu(); requestAnimationFrame(frame);
+initCG().then(cg => { // CrazyGames: open invites straight into the room; "instant multiplayer" opens a room on the last map
+  if (!cg) return;
+  cg.addJoinRoomListener(p => { if (p?.room) { toMenu(); joinGame(p.room); } });
+  const room = cg.getInviteParam('room');
+  if (room) joinGame(room); else if (cg.isInstantMultiplayer) hostGame(MAPS[S.lastMap] || MAP_LIST[0]);
+});
 // Gallery pictures: render each map and gun once, right after the menu is up.
 setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url), renderer.q, S.skin); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url), renderer.q); }, 30);
 

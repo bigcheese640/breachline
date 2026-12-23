@@ -137,8 +137,9 @@ export function showJoinCode({ onJoin, onBack }) {
   overlay.querySelector('#jf').onsubmit = e => { e.preventDefault(); if (input.value.length >= 4) onJoin(input.value); else input.focus(); };
   bind('#back', onBack); input.focus();
 }
-export function showWait({ eyebrow = 'ONLINE &middot; 1V1', title, big = '', text = '', onCancel = null, cancelLabel = 'CANCEL' }) {
+export function showWait({ eyebrow = 'ONLINE &middot; 1V1', title, big = '', text = '', onCancel = null, cancelLabel = 'CANCEL', extra = null }) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); // text may come from the network: never inject it as markup
-  show(`<section class="card"><div class="eyebrow">${eyebrow}</div><h2>${esc(title)}</h2>${big ? `<div class="bigcode" aria-live="polite">${esc(big)}</div>` : ''}<p>${esc(text)}</p>${onCancel ? `<button id="cancel" class="alt">${esc(cancelLabel)}</button>` : ''}</section>`);
+  show(`<section class="card"><div class="eyebrow">${eyebrow}</div><h2>${esc(title)}</h2>${big ? `<div class="bigcode" aria-live="polite">${esc(big)}</div>` : ''}<p>${esc(text)}</p>${extra ? `<button id="extra">${esc(extra.label)}</button>` : ''}${onCancel ? `<button id="cancel" class="alt">${esc(cancelLabel)}</button>` : ''}</section>`);
   if (onCancel) bind('#cancel', onCancel).focus();
+  if (extra) bind('#extra', e => extra.onClick(e.currentTarget));
 }

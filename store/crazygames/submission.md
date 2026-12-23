@@ -1,7 +1,7 @@
 # CrazyGames submission (Basic Launch, no SDK)
 
 Files in this folder:
-- Game: `breachline-web.zip` (just `index.html`, 760 KB; rebuild with `npm run build`, then re-zip `dist/index.html`)
+- Game: `breachline-web.zip` (just `index.html`, 761 KB). This is the CrazyGames build: `npm run build:cg`, then re-zip `dist-cg/index.html`. It loads their SDK for invites; the normal `npm run build` (itch/GitHub) has none of it.
 - Covers: `cover-landscape.png` 1920x1080, `cover-portrait.png` 800x1200, `cover-square.png` 800x800 (made by Codex from `prompt.txt`)
 - Videos: `preview-landscape.mp4` 1920x1080 15.8 s, `preview-portrait.mp4` 1080x1620 17.5 s (silent, open on the cover). Filmed by `autopilot.js` (the sim's player brain driving the dev build) and cut with `make.sh`.
   To re-film: `npm run dev -- --port 5199`, `python3 recv.py` (saves clips here), load the game in a 1920x1080 iframe, eval `autopilot.js` in it, then `__demo.setup(map, gun, skin, [minDist, maxDist, startInSight])` and `await __demo.record(name)`.

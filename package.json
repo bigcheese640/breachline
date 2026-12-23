@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node test/aimassist.mjs && node test/skins.mjs && node test/sim.mjs && node test/net.mjs"
+    "test": "node test/aimassist.mjs && node test/skins.mjs && node test/sim.mjs && node test/net.mjs",
+    "build:cg": "vite build --mode crazygames --outDir dist-cg"
   },
   "keywords": [],
   "author": "",
