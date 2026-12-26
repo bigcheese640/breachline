@@ -36,7 +36,7 @@ export class NetSync {
   // send(string) is the transport; hooks: onHello(mapId) onStart() onRestart() onLeave()
   constructor(game, host, send, hooks = {}) {
     Object.assign(this, { game, host, raw: send, hooks, t: 0, acc: 0, snaps: [], me: null, they: null, again: { me: false, they: false }, rate: { t: 0, n: 0 }, lastN: -1 });
-    game.remote = true; game.slot = host ? 0 : 1;
+    game.remote = true; game.slot = host ? 0 : 1; game.firstTo = FIRST_TO; // online is always first to 3: an older copy of the game on the friend's side ends the match there whatever we send
   }
   send(m) { this.raw(JSON.stringify(m)); }
   hello(map) { this.send({ t: 'hello', v: VERSION, map }); }

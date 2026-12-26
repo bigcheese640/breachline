@@ -1,5 +1,4 @@
 // DOM HUD over the canvas (crosshair, markers, vitals, ammo, banner...) + the minimap canvas.
-import { FIRST_TO } from '../logic/game.js';
 import { DIFFICULTIES } from '../logic/bot.js';
 import { WEAPONS } from '../logic/weapons.js';
 
@@ -12,13 +11,13 @@ export class Hud {
     this.root = root;
     root.innerHTML = `<canvas id="arc"></canvas><div id="vig"></div><div id="scope"></div>
 <div id="xh"><i></i><i></i><i></i><i></i></div><div id="hm"></div>
-<div id="score" class="box"><b></b><small>FIRST TO THREE</small></div>
+<div id="score" class="box"><b></b><small></small></div>
 <div id="round" class="box"><b></b><small></small></div><canvas id="map"></canvas>
 <div id="vitals" class="box"><b></b><div id="bar"><i></i></div></div>
 <div id="ammo" class="box"><em></em><b></b><span></span></div>
 <div id="feed"></div><div id="hint"></div><div id="toast"></div><div id="banner"><h2></h2><p></p></div>`;
     const $ = s => root.querySelector(s);
-    this.el = { arc: $('#arc'), vig: $('#vig'), scope: $('#scope'), xh: [...root.querySelectorAll('#xh i')], hm: $('#hm'), score: $('#score b'), round: $('#round b'), rsub: $('#round small'), map: $('#map'),
+    this.el = { arc: $('#arc'), vig: $('#vig'), scope: $('#scope'), xh: [...root.querySelectorAll('#xh i')], hm: $('#hm'), score: $('#score b'), ssub: $('#score small'), round: $('#round b'), rsub: $('#round small'), map: $('#map'),
       vit: $('#vitals b'), bar: $('#bar i'), wname: $('#ammo em'), ammo: $('#ammo b'), cover: $('#ammo span'), hint: $('#hint'), feed: $('#feed'), toast: $('#toast'), banner: $('#banner'), bh: $('#banner h2'), bp: $('#banner p') };
     this.hurt = { a: 0, t: 0 }; this.vig = 0; this.toastT = 0; this.lowFov = 78; this.arcDirty = false; this.mapLayer = null; this.mapVer = -1;
     this.el.map.width = this.el.map.height = 160;
@@ -52,8 +51,8 @@ export class Hud {
     const [t, b, l, r] = el.xh;
     sty(t, 'transform', `translateY(${-gap - 6}px)`); sty(b, 'transform', `translateY(${gap}px)`); sty(l, 'transform', `translateX(${-gap - 6}px)`); sty(r, 'transform', `translateX(${gap}px)`);
     const xd = p.ads ? 'none' : 'block'; el.xh.forEach(i => sty(i, 'display', xd)); sty(el.scope, 'display', scoped ? 'block' : 'none');
-    txt(el.score, `YOU ${game.wins}  —  ${game.losses} ${game.remote ? 'FRIEND' : 'RIVAL'}`);
-    txt(el.round, game.practice ? `ROUND ${game.round}` : `ROUND ${game.round} / ${FIRST_TO * 2 - 1}`); txt(el.rsub, game.practice ? 'PRACTICE · ESC TO LEAVE' : game.remote ? 'ONLINE · 1V1' : 'VS ' + DIFFICULTIES[game.difficulty].label.toUpperCase());
+    txt(el.score, `YOU ${game.wins}  —  ${game.losses} ${game.remote ? 'FRIEND' : 'RIVAL'}`); txt(el.ssub, game.practice ? 'ENDLESS' : 'FIRST TO ' + game.firstTo);
+    txt(el.round, game.practice ? `ROUND ${game.round}` : `ROUND ${game.round} / ${game.firstTo * 2 - 1}`); txt(el.rsub, game.practice ? 'PRACTICE · ESC TO LEAVE' : game.remote ? 'ONLINE · 1V1' : 'VS ' + DIFFICULTIES[game.difficulty].label.toUpperCase());
     const hp = Math.max(0, Math.ceil(p.hp)); txt(el.vit, 'VITALS ' + hp); sty(el.vit, 'color', p.hp < 30 ? '#ff896e' : '#e7e8db');
     sty(el.bar, 'width', hp + '%'); sty(el.bar, 'background', p.hp < 30 ? '#f9755d' : '#a8dfc8');
     txt(el.wname, w.name.toUpperCase() + (p.swapT > 0 ? ' · SWAP' : ''));
@@ -67,7 +66,7 @@ export class Hud {
     if (over) {
       const m = game.matchOver;
       txt(el.bh, game.roundWon ? 'ROUND WON' : 'ROUND LOST'); sty(el.bh, 'color', game.roundWon ? '#a7e1ca' : '#ff896e');
-      txt(el.bp, m ? (game.wins >= FIRST_TO ? 'MATCH WON' : 'MATCH LOST') : (game.matchPoint ? 'MATCH POINT · ' : '') + 'NEXT ROUND IN ' + Math.max(0, Math.ceil(game.timer)));
+      txt(el.bp, m ? (game.won ?'MATCH WON' : 'MATCH LOST') : (game.matchPoint ? 'MATCH POINT · ' : '') + 'NEXT ROUND IN ' + Math.max(0, Math.ceil(game.timer)));
     }
     this.drawArc(dt, H); this.drawMap(game);
   }

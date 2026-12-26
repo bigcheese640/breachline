@@ -84,7 +84,7 @@ function playMatch(def, diff, seed, stat) {
     }
     g.events.length = 0;
   }
-  return { won: g.wins >= 3, maxIdle, stuck, stuckAt, stuckN, stuckSecs: maxRun ? 2 + maxRun * DT : 0, acc: g.stats.hits / Math.max(1, g.stats.shots), head: g.stats.headshots };
+  return { won: g.won, maxIdle, stuck, stuckAt, stuckN, stuckSecs: maxRun ? 2 + maxRun * DT : 0, acc: g.stats.hits / Math.max(1, g.stats.shots), head: g.stats.headshots };
 }
 
 // Height code: platform + ramp must actually work (industrial only has them).

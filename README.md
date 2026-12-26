@@ -1,6 +1,6 @@
 # Breachline
 
-A small browser FPS made with three.js. You play 1v1 duels against a bot (4 difficulties), or online against a friend using a room code. First to 3 rounds wins.
+A small browser FPS made with three.js. You play 1v1 duels against a bot (4 difficulties), or online against a friend using a room code. First to 3, 5 or 10 rounds against the bot, first to 3 online.
 
 - 9 maps: Industrial, Night Docks, Snow Outpost, Rooftops, Underground Lab, Desert Market, Train Yard, Office Tower, Jungle Temple
 - 7 main guns, picked each round (Rifle, SMG, Shotgun, Sniper, Burst rifle, Marksman, LMG), plus a Pistol or Revolver sidearm

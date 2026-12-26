@@ -5,6 +5,7 @@ import { saveSettings, GFX_IDS } from '../settings.js';
 import { MAP_LIST } from '../logic/maps/index.js';
 import { createGallery } from './gallery.js';
 import { SKINS, unlockedSkins, nextLock } from '../logic/skins.js';
+import { MATCH_LENGTHS } from '../logic/game.js';
 
 const overlay = document.querySelector('#overlay');
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -20,16 +21,18 @@ const bind = (sel, fn) => { const e = overlay.querySelector(sel); if (e) e.oncli
 export function showMenu(S, { onStart, onPractice, onOnline, onGfx }) {
   const rec = DIFF_IDS.filter(d => S.record[d]).map(d => `${DIFFICULTIES[d].label} ${S.record[d].w}W–${S.record[d].l}L`).join(' · ');
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / OFFLINE OPERATIONS</div><h1>BREACHLINE</h1>
-<p>A best-of-five tactical duel. Break through cover, use the ledges, pick a gun before every round and beat the rival to three wins.</p>
+<p>A tactical duel. Break through cover, use the ledges, pick a gun before every round and beat the rival.</p>
 <div class="controls"><span><strong>WASD</strong> Move</span><span><strong>MOUSE</strong> Aim</span><span><strong>LMB</strong> Fire</span><span><strong>RMB</strong> Aim down sights</span><span><strong>R</strong> Reload</span><span><strong>E</strong> Deploy cover</span><span><strong>SHIFT</strong> Sprint</span><span><strong>1 / 2 / Q / WHEEL</strong> Switch gun</span><span><strong>ARROWS</strong> Look (no mouse lock)</span><span><strong>ESC</strong> Pause</span></div>
 <button id="start">START</button><button id="practice" class="alt" aria-label="Practice: endless rounds against a rival that barely hurts">PRACTICE</button><button id="online" class="alt" aria-label="Online: 1v1 against a friend with a room code">ONLINE</button>
 <div class="settings"><label>Difficulty <select id="difficulty">${DIFF_IDS.map(d => `<option value="${d}"${d === S.difficulty ? ' selected' : ''}>${DIFFICULTIES[d].label}</option>`).join('')}</select></label>
+<label>Match <select id="firstTo" aria-label="Match length: round wins needed against the bot">${MATCH_LENGTHS.map(n => `<option value="${n}"${n === S.firstTo ? ' selected' : ''}>First to ${n}</option>`).join('')}</select></label>
 <label>Graphics <select id="gfx" aria-label="Graphics quality (reloads the page)">${GFX_IDS.map(g => `<option value="${g}"${g === S.gfx ? ' selected' : ''}>${cap(g)}</option>`).join('')}</select></label>
 <label>Tips <input id="tips" type="checkbox"${S.tips ? ' checked' : ''} aria-label="Show how-to-play tips during the next match"></label>
 <label>Look speed <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="${S.sens}"><output id="sensOut">${S.sens.toFixed(2)}</output></label></div>
-<p class="small">First to three round wins${rec ? ' · Record: ' + rec : ''}</p></section>`);
+${rec ? `<p class="small">Record: ${rec}</p>` : ''}</section>`);
   const sel = overlay.querySelector('#difficulty'), sens = overlay.querySelector('#sens');
   sel.onchange = () => { S.difficulty = sel.value; saveSettings(S); };
+  overlay.querySelector('#firstTo').onchange = e => { S.firstTo = +e.target.value; saveSettings(S); };
   overlay.querySelector('#gfx').onchange = e => { S.gfx = e.target.value; saveSettings(S); onGfx?.(); }; // antialias can only change with a new WebGL context, so the page reloads
   overlay.querySelector('#tips').onchange = e => { S.tips = e.target.checked; saveSettings(S); };
   sens.oninput = () => { S.sens = +sens.value; overlay.querySelector('#sensOut').textContent = S.sens.toFixed(2); saveSettings(S); };
@@ -42,7 +45,7 @@ export function showMaps(S, { onBack, onPlay, practice = false, online = false }
   const startIdx = Math.max(0, MAP_LIST.findIndex(m => m.id === S.lastMap));
   show(`<section class="wide"><div class="eyebrow">MAP SELECT</div><h2>CHOOSE YOUR MAP</h2><div id="gal"></div>
 <div class="actions"><button id="back" class="alt" aria-label="Back to main menu">&larr; BACK</button><button id="play">PLAY</button></div>
-<p class="small">${online ? '<b>Online 1v1</b>: your friend plays the map you pick' : practice ? '<b>Practice</b>: endless rounds, the rival barely hurts' : `Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b> (change it on the main menu)`} &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
+<p class="small">${online ? '<b>Online 1v1</b>: your friend plays the map you pick' : practice ? '<b>Practice</b>: endless rounds, the rival barely hurts' : `Difficulty: <b>${DIFFICULTIES[S.difficulty].label}</b>, first to <b>${S.firstTo}</b> (change them on the main menu)`} &middot; &larr; &rarr; or A / D, scroll, or drag &middot; Enter to play &middot; Esc to go back</p></section>`);
   const play = overlay.querySelector('#play'), cur = i => MAP_LIST[i];
   const label = i => { play.textContent = 'PLAY ' + cur(i).name.toUpperCase(); };
   const g = createGallery(overlay.querySelector('#gal'), {
@@ -111,17 +114,17 @@ export function showDeploy({ onGo, online = false }) {
   bind('#go', onGo).focus();
 }
 
-export function showReport(game, { onAgain, onMenu, online = false, unlocks = [] }) {
-  const s = game.stats, won = game.wins >= 3, nm = id => (WEAPONS[id]?.name || '–').toUpperCase(), them = online ? 'FRIEND' : 'RIVAL',
+export function showReport(game, { onAgain, onNext, onMenu, online = false, unlocks = [] }) {
+  const s = game.stats, won = game.won, next = game.nextDifficulty, nm = id => (WEAPONS[id]?.name || '–').toUpperCase(), them = online ? 'FRIEND' : 'RIVAL',
     best = Object.entries(s.byGun).sort((a, b) => b[1] - a[1])[0],
     rows = s.rounds.map(r => `<tr><td>${r.round}</td><td class="${r.won ? 'w' : 'l'}">${r.won ? 'WON' : 'LOST'}</td><td>${nm(r.gun)}</td><td>${r.killGun ? (r.won ? 'YOU' : them) + ' · ' + nm(r.killGun) + (r.head ? ' · HEAD' : '') : '–'}</td></tr>`).join(''), acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   show(`<section class="card"><div class="eyebrow">DELTA SECTOR / MATCH REPORT</div><h2>${won ? 'MATCH WON' : 'MATCH LOST'}</h2>
 <p>${won ? 'Victory secured.' : 'Ready for another duel?'} (${online ? 'online vs friend' : DIFFICULTIES[game.difficulty].label})</p>
 <div class="stats"><span>Rounds <b>${game.wins} – ${game.losses}</b></span><span>Accuracy <b>${acc}%</b></span><span>Headshots <b>${s.headshots}</b></span><span>Shots fired <b>${s.shots}</b></span><span>Damage dealt <b>${Math.round(s.dealt)}</b></span><span>Damage taken <b>${Math.round(s.taken)}</b></span><span>Best gun <b>${best ? nm(best[0]) + ' (' + Math.round(best[1]) + ')' : '–'}</b></span><span>Longest kill <b>${s.longest ? s.longest.toFixed(1) + ' m' : '–'}</b></span></div>
-<table class="rounds"><tr><th>Rd</th><th>Result</th><th>Your gun</th><th>Killing shot</th></tr>${rows}</table>
 ${unlocks.map(u => `<p class="skin-new">NEW SKIN: ${WEAPONS[u.gun].name} &middot; ${u.skin.name}</p>`).join('')}
-<button id="again">PLAY AGAIN</button><button id="menu" class="alt">MAIN MENU</button></section>`);
-  bind('#again', onAgain).focus(); bind('#menu', onMenu);
+${next ? `<button id="next">NEXT BOT: ${DIFFICULTIES[next].label.toUpperCase()}</button>` : ''}<button id="again"${next ? ' class="alt"' : ''}>PLAY AGAIN</button><button id="menu" class="alt">MAIN MENU</button>
+<table class="rounds"><tr><th>Rd</th><th>Result</th><th>Your gun</th><th>Killing shot</th></tr>${rows}</table></section>`); // buttons above the table: up to 19 rows would push them off the screen
+  const again = bind('#again', onAgain); (bind('#next', onNext) || again).focus(); bind('#menu', onMenu);
 }
 
 // Online screens. showWait is the one generic panel: a title, optional big room code, text, and a cancel/back button (no button when onCancel is missing).

@@ -1,4 +1,5 @@
 import { DIFF_IDS } from './logic/bot.js';
+import { MATCH_LENGTHS } from './logic/game.js';
 import { MAIN_GUNS, SIDEARMS } from './logic/weapons.js';
 import { MAPS } from './logic/maps/index.js';
 import { cleanProgress } from './logic/skins.js';
@@ -12,6 +13,7 @@ export function loadSettings() {
   return {
     sens: Math.min(2.5, Math.max(0.3, +raw.sens || 1)),
     difficulty: DIFF_IDS.includes(raw.difficulty) ? raw.difficulty : 'standard',
+    firstTo: MATCH_LENGTHS.includes(raw.firstTo) ? raw.firstTo : 5, // round wins per bot match
     lastGun: MAIN_GUNS.includes(raw.lastGun) ? raw.lastGun : 'rifle',
     lastSide: SIDEARMS.includes(raw.lastSide) ? raw.lastSide : 'pistol',
     lastMap: Object.hasOwn(MAPS, raw.lastMap) ? raw.lastMap : 'industrial',
@@ -22,4 +24,4 @@ export function loadSettings() {
     ...cleanProgress(raw.wins, raw.skin), // wins: round wins per gun; skin: equipped skin per gun
   };
 }
-export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, lastGun: s.lastGun, lastSide: s.lastSide, lastMap: s.lastMap, gfx: s.gfx, tips: s.tips, record: s.record, wins: s.wins, skin: s.skin })); } catch { /* ignore */ } }
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ sens: s.sens, difficulty: s.difficulty, firstTo: s.firstTo, lastGun: s.lastGun, lastSide: s.lastSide, lastMap: s.lastMap, gfx: s.gfx, tips: s.tips, record: s.record, wins: s.wins, skin: s.skin })); } catch { /* ignore */ } }

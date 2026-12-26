@@ -52,7 +52,7 @@ function startMatch(map = game.mapDef, practice = false) {
   initAudio(); S.lastMap = map.id; saveSettings(S);
   const diff = practice ? 'rookie' : S.difficulty;
   if (map.id !== game.mapDef.id) { game.loadMap(map, diff); renderer.setMap(game.world, map.theme); } else game.newMatch(diff);
-  game.practice = practice;
+  game.practice = practice; game.firstTo = S.firstTo;
   unlocks = []; hud.show(true); hud.reset(); tips.reset(); enterPick();
 }
 function enterPick() {
@@ -78,8 +78,8 @@ function endMatch() {
   state = 'report'; document.exitPointerLock?.(); hud.show(false);
   if (online) showReport(game, { online: true, unlocks, onAgain: () => { showWait({ title: 'WAITING FOR FRIEND', text: 'Rematch on the same map starts when your friend clicks PLAY AGAIN too.', onCancel: toMenu, cancelLabel: 'LEAVE' }); online.sync.wantAgain(); }, onMenu: toMenu });
   else {
-    const won = game.wins >= 3, r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); won ? r.w++ : r.l++; S.tips = false; saveSettings(S); // tips are for the first match only
-    showReport(game, { unlocks, onAgain: () => { startMatch(); }, onMenu: toMenu });
+    const r = (S.record[S.difficulty] ||= { w: 0, l: 0 }); game.won ? r.w++ : r.l++; S.tips = false; saveSettings(S); // tips are for the first match only
+    showReport(game, { unlocks, onAgain: () => { startMatch(); }, onNext: () => { S.difficulty = game.nextDifficulty; startMatch(); }, onMenu: toMenu });
   }
 }
 
@@ -207,7 +207,7 @@ if (import.meta.env.DEV) {
     game, renderer, hud, S, mouse, keys,
     get state() { return state; }, get net() { return online; },
     startMatch(d, mapId) {
-      if (d) S.difficulty = d; const m = MAPS[mapId] || game.mapDef;
+      if (d) S.difficulty = d; game.firstTo = S.firstTo; const m = MAPS[mapId] || game.mapDef;
       if (m.id !== game.mapDef.id) { game.loadMap(m, S.difficulty); renderer.setMap(game.world, m.theme); } else game.newMatch(S.difficulty);
       hud.show(true); hud.reset(); hideOverlay(); cancelPick?.(); initAudio(); state = 'playing'; return this;
     },

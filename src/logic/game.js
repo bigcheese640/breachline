@@ -2,18 +2,19 @@
 import { mulberry32 } from './rng.js';
 import { World, EYE, PLAYER_R, BOT_R } from './world.js';
 import { WEAPONS, MAIN_GUNS, SIDEARMS, falloff } from './weapons.js';
-import { DIFFICULTIES, makeBot, botUpdate } from './bot.js';
+import { DIFF_IDS, makeBot, botUpdate } from './bot.js';
 
 const TAU = Math.PI * 2, PITCH_MAX = 1.3, HEAD_Y = 1.45, TOP_Y = 1.8, HIT_R = 0.3;
 export const KICK = 0.012; // camera pitch (rad) per unit of recoil: the renderer shows it AND shots use it, so the crosshair is where bullets go
 const BASE_SPEED = 2.7, SPRINT = 4.1, ADS_SPEED = 1.75, ROUND_END_TIME = 2.7;
-export const FIRST_TO = 3;
+export const FIRST_TO = 3, MATCH_LENGTHS = [3, 5, 10]; // FIRST_TO: online and the sim; MATCH_LENGTHS: the menu's choices against the bot
 
 export function newInput() { return { f: 0, s: 0, sprint: false, fire: false, ads: false, reload: false, deploy: false, slot: null }; }
 
 export class Game {
   constructor({ mapDef, difficulty = 'standard', seed = 1 }) {
     this.mapDef = mapDef; this.world = new World(mapDef); this.difficulty = difficulty; this.rng = mulberry32(seed);
+    this.firstTo = FIRST_TO; // round wins that take the match (set by the menu for bot matches)
     this.practice = false; // practice mode (set by the menu): endless rounds, the rival does a quarter of the damage
     this.remote = false; this.slot = 0; // online duel (set by netsync.js): `bot` is the friend's avatar and botUpdate is skipped; slot 0 = host (spawn 0), 1 = guest
     this.events = []; this.time = 0; this.input = newInput();
@@ -24,7 +25,7 @@ export class Game {
   toast(text) { this.emit({ type: 'toast', text }); }
   newMatch(difficulty = this.difficulty) {
     this.difficulty = difficulty;
-    this.round = 1; this.wins = 0; this.losses = 0; this.roundWon = false; this.won = false;
+    this.round = 1; this.wins = 0; this.losses = 0; this.roundWon = false;
     this.stats = { shots: 0, hits: 0, headshots: 0, dealt: 0, taken: 0, byGun: {}, longest: 0, rounds: [] }; // byGun: damage dealt per gun id; longest: metres of the best kill; rounds: one row per finished round
     this.lastHit = this.lastHurt = this.roundGun = null;
     this.phase = 'pick'; this.timer = 0; this.player = null; this.bot = null; this.lastFire = false;
@@ -46,7 +47,7 @@ export class Game {
     this.bot = this.remote ? { x: s.x, y: s.y, z: 0, yaw: s.yaw, hp: 100, wid: botGun, cur: 'main', hit: 0, flash: 0, reveal: 0, inView: false } : makeBot(s, botGun, this.difficulty, this.rng); this.bot.z = this.world.floorAt(s.x, s.y);
     this.phase = 'live'; this.timer = 0; this.lastFire = false;
     this.emit({ type: 'roundStart', round: this.round, botGun });
-    this.toast(this.practice ? 'PRACTICE · ROUND ' + this.round : 'ROUND ' + this.round + ' / FIRST TO ' + FIRST_TO);
+    this.toast(this.practice ? 'PRACTICE · ROUND ' + this.round : 'ROUND ' + this.round + ' / FIRST TO ' + this.firstTo);
   }
   finishRound(won) {
     if (this.phase !== 'live') return;
@@ -58,8 +59,10 @@ export class Game {
     st.rounds.push(row);
     this.emit({ type: 'roundEnd', won, killGun: row.killGun, head: row.head, dist: row.dist, main: this.player.guns.main.id, kill: this.gun.id }); // main/kill: which guns get the win (skins)
   }
-  get matchOver() { return !this.practice && (this.wins >= FIRST_TO || this.losses >= FIRST_TO); }
-  get matchPoint() { return !this.practice && (this.wins === FIRST_TO - 1 || this.losses === FIRST_TO - 1); }
+  get won() { return this.wins >= this.firstTo; }
+  get matchOver() { return !this.practice && (this.won || this.losses >= this.firstTo); }
+  get matchPoint() { return !this.practice && (this.wins === this.firstTo - 1 || this.losses === this.firstTo - 1); }
+  get nextDifficulty() { return this.matchOver && this.won && !this.remote ? DIFF_IDS[DIFF_IDS.indexOf(this.difficulty) + 1] : undefined; } // the report offers it; nothing above Elite
   get botRevealed() { return !!this.bot && this.bot.reveal > 0; }
 
   hurtPlayer(src, amount, head = false) {
@@ -73,7 +76,7 @@ export class Game {
     this.time += dt;
     if (this.phase === 'roundEnd') {
       this.timer -= dt;
-      if (this.timer <= 0) { if (this.matchOver) { this.phase = 'matchEnd'; this.emit({ type: 'matchEnd', won: this.wins >= FIRST_TO }); } else { this.round++; this.phase = 'pick'; } }
+      if (this.timer <= 0) { if (this.matchOver) { this.phase = 'matchEnd'; this.emit({ type: 'matchEnd', won: this.won }); } else { this.round++; this.phase = 'pick'; } }
       return;
     }
     if (this.phase !== 'live') return;
