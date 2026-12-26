@@ -56,7 +56,7 @@ input[type=range]{accent-color:var(--amber);width:130px}
 .picks span{font-weight:400;opacity:.8}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font:13px ui-monospace,monospace;color:#cbd2c6;margin:16px 0}
 .stats b{color:#ffe0a1}
-.rounds{width:100%;border-collapse:collapse;font:12px ui-monospace,monospace;color:#cbd2c6;margin:0 0 6px}.rounds th{color:#8fa3a6;font-weight:400;text-align:left;padding:2px 8px 4px 0}.rounds td{padding:3px 8px 3px 0;border-top:1px solid #ffffff14}.rounds .w{color:#a7e1ca}.rounds .l{color:#ff896e}
+.rounds{width:100%;border-collapse:collapse;font:12px ui-monospace,monospace;color:#cbd2c6;margin:18px 0 6px}.rounds th{color:#8fa3a6;font-weight:400;text-align:left;padding:2px 8px 4px 0}.rounds td{padding:3px 8px 3px 0;border-top:1px solid #ffffff14}.rounds .w{color:#a7e1ca}.rounds .l{color:#ff896e}
 
 /* ---- gallery slider (maps + guns) ---- */
 .wide{width:min(1180px,100%);min-width:0;text-align:center}
