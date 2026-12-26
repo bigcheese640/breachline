@@ -5,12 +5,13 @@
 - **Kind of project:** HTML (played in browser)
 - **Upload:** `itch/breachline-web.zip` (just `index.html` inside), tick "This file will be played in the browser"
 - **Viewport:** 1280 × 720, tick "Fullscreen button" and "Mobile friendly" (landscape)
-- **Pricing:** Free (no payments)
+- **Pricing:** $0 or donate, $2 suggested (as set on the live page, seen 26 Dec)
 - **Genre:** Shooter
-- **Tags:** fps, shooter, 1v1, multiplayer, low-poly, browser, three-js, singleplayer, arena-shooter
+- **Tags (10, the maximum; changed 26 Dec):** 1v1, arena-shooter, fast-paced, first-person, fps, low-poly, multiplayer, online-multiplayer, pvp, threejs. Left out on purpose: shooter and browser (itch says not to repeat the genre or platform) and singleplayer (about 199,000 web games on that page, so nobody would find it there)
+- **Metadata tab:** engine Three.js (added 26 Dec); keyboard, mouse, touchscreen; 1-2 players; English
 - **Cover image:** `itch/cover.png` (630 × 500)
 - **Screenshots:** `itch/shot-*.jpg` (desert, jungle, gun pick with skins)
-- **Short description:** Fast 1v1 FPS duels in your browser. Beat the bot or a friend online with a room code.
+- **Short description (changed 26 Dec):** Free 1v1 FPS in your browser, no download. Duel 4 levels of bot or a friend online with a room code. 9 maps, 7 guns.
 
 ## Description (paste this)
 
