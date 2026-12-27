@@ -14,13 +14,13 @@ export function makeBotModel() {
   box(0.32, 0.32, 0.32, skin, 0.02, 1.62, 0); box(0.36, 0.14, 0.36, dark, 0.02, 1.76, 0); // head + helmet
   box(0.34, 0.09, 0.06, metal, 0.18, 1.66, 0); // visor
   const gun = new THREE.Group(); gun.position.set(0.2, 1.18, 0.0); g.add(gun);
-  // the bot's real guns: the same models as the first-person ones (they face -Z, so turn them to +X), half size, rear end at the shoulder; muzzle x per gun for the flash
+  // the bot's real guns: the same models as the first-person ones (they face -Z, so turn them to +X), half size, rear end at the shoulder (the pistol out in the hands, or the chest would hide it); muzzle x per gun for the flash
   const guns = {};
   for (const id of ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'marksman', 'lmg', 'pistol']) {
     const m = gunModel(id), h = new THREE.Group(); h.add(m); m.rotation.y = -Math.PI / 2; h.scale.setScalar(0.5);
-    const bb = new THREE.Box3().setFromObject(h); h.position.x = -0.12 - bb.min.x; h.userData.muzzle = bb.max.x + h.position.x - 0.03; h.visible = false; gun.add(h); guns[id] = h;
+    const bb = new THREE.Box3().setFromObject(h); h.position.x = (id === 'pistol' ? 0.08 : -0.12) - bb.min.x; h.userData.muzzle = bb.max.x + h.position.x - 0.03; h.visible = false; gun.add(h); guns[id] = h;
   }
-  box(0.26, 0.11, 0.11, cloth, 0.12, -0.04, -0.16); box(0.26, 0.11, 0.11, cloth, 0.2, -0.04, 0.16); // arms toward the gun
+  box(0.26, 0.11, 0.11, cloth, 0.07, -0.05, -0.1, gun).rotation.y = -0.55; box(0.22, 0.11, 0.11, cloth, 0.03, -0.05, 0.1, gun).rotation.y = 0.65; // arms: from the shoulders in to the gun, and they tip up with it
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const flash = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 6), flashMat); flash.rotation.z = -Math.PI / 2; flash.position.set(0.5, 0, 0); flash.visible = false; gun.add(flash);
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); // fake shadow: the real shadow map is static
@@ -33,7 +33,7 @@ export function makeBotModel() {
       this.phase = (this.phase || 0) + moved * 5;
       const sw = bot.hp > 0 ? Math.sin(this.phase) * Math.min(1, moved / (dt * 1.5 || 1)) * 0.7 : 0;
       legL.rotation.z = sw; legR.rotation.z = -sw;
-      // dying: topple backwards
+      // dying: topple forwards
       this.fall = bot.hp > 0 ? 0 : Math.min(1, (this.fall || 0) + dt * 3.5);
       g.rotation.z = this.fall * -1.5; g.position.y += this.fall * 0.25; // renderer set y to the bot's floor height this frame
       const f = bot.hit > 0 ? 1 : 0; if (f !== this.lastF) { this.lastF = f; for (const m of mats) m.emissive.setRGB(f * 0.9, f * 0.1, f * 0.1); }

@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node test/aimassist.mjs && node test/skins.mjs && node test/match.mjs && node test/away.mjs && node test/sim.mjs && node test/net.mjs",
+    "test": "node test/aimassist.mjs && node test/skins.mjs && node test/botmodel.mjs && node test/match.mjs && node test/away.mjs && node test/sim.mjs && node test/net.mjs",
     "build:cg": "vite build --mode crazygames --outDir dist-cg",
     "build:y8": "vite build --mode y8 --outDir dist-y8"
   },
