@@ -1,9 +1,10 @@
 // WebAudio beeps (ported from legacy). soundFrom() = quieter with distance, panned left/right by where it is.
-let ctx = null;
+let ctx = null, muted = false;
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 export function initAudio() { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch { /* no audio */ } }
+export function muteAudio(on) { muted = on; } // Y8 build only, while the player is away
 export function beep(freq, duration = 0.06, volume = 0.045, type = 'triangle', pan = 0) {
-  if (!ctx) return;
+  if (!ctx || muted) return;
   try {
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
     o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, freq / 3), t + duration);

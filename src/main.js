@@ -8,10 +8,12 @@ import { showMenu, showMaps, showPick, showPause, showDeploy, showReport, showOn
 import { NetSync } from './logic/netsync.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { initCG, cgRoom, cgLeft, cgInviteLink } from './crazygames.js';
+import { Y8, initY8 } from './y8.js';
+import { watchAway } from './logic/away.js';
 import { renderMapPreviews, renderGunPreviews } from './render/previews.js';
 import { MAIN_GUNS, WEAPONS } from './logic/weapons.js';
 import { recordWin } from './logic/skins.js';
-import { initAudio, playEvent } from './audio.js';
+import { initAudio, muteAudio, playEvent } from './audio.js';
 import { initTouch } from './ui/touch.js';
 import { aimError, lookScale, pullStep } from './logic/aimassist.js';
 import { loadSettings, saveSettings, GFX_IDS } from './settings.js';
@@ -63,7 +65,7 @@ function enterPick() {
   } });
 }
 // Round is built but frozen (the loop only runs the game while 'playing') until the mouse is locked. A click on LOCK IN gets the lock within a few ms; the 10 s auto-pick has no click, so the lock fails and the player must click CLICK TO DEPLOY first.
-function go() { clearTimeout(holdT); if (state !== 'hold') return; touch.reset(); state = 'playing'; hideOverlay(); requestLock(); }
+function go() { clearTimeout(holdT); if (state !== 'hold') return; touch.reset(); state = 'playing'; hideOverlay(); requestLock(); if (Y8 && away) pause(); }
 function hold() {
   state = 'hold'; mouse.fire = mouse.ads = false; hideOverlay(); requestLock();
   if (touchMode) { go(); return; }
@@ -73,6 +75,11 @@ function pause() {
   if (state !== 'playing') return;
   state = 'paused'; mouse.fire = mouse.ads = false; document.exitPointerLock?.();
   showPause({ onResume: () => { state = 'playing'; hideOverlay(); requestLock(); }, onMenu: toMenu, online: !!online });
+}
+let away = false; // Y8 build: the player is in another tab or clicked outside the game. Their rules: pause and go silent (online the round goes on for the friend).
+if (Y8) {
+  watchAway(v => { away = v; muteAudio(v); if (v) pause(); });
+  addEventListener('wheel', e => { if (state === 'playing') e.preventDefault(); }, { passive: false }); // switching guns must not scroll the Y8 page around the game
 }
 function endMatch() {
   state = 'report'; document.exitPointerLock?.(); hud.show(false);
@@ -198,6 +205,10 @@ initCG().then(cg => { // CrazyGames: open invites straight into the room; "insta
   const room = cg.getInviteParam('room');
   if (room) joinGame(room); else if (cg.isInstantMultiplayer) hostGame(MAPS[S.lastMap] || MAP_LIST[0]);
 });
+initY8();
+if (import.meta.env.DEV || Y8) { // hidden tabs get no animation frames: keep the logic and the network running, so an online friend isn't left with a frozen rival (and two-tab tests work)
+  let lastT = performance.now(); setInterval(() => { const t = performance.now(), el = Math.min(2, (t - lastT) / 1000); lastT = t; if (document.hidden) for (let x = 0; x < el; x += 0.05) step(0.05); }, 250);
+}
 // Gallery pictures: render each map and gun once, right after the menu is up.
 setTimeout(async () => { await renderGunPreviews(MAIN_GUNS, (id, url) => setPreview('gun', id, url), renderer.q, S.skin); await renderMapPreviews(MAP_LIST, (id, url) => setPreview('map', id, url), renderer.q); }, 30);
 
@@ -223,7 +234,6 @@ if (import.meta.env.DEV) {
     },
     pause, toMenu,
   };
-  let lastT = performance.now(); setInterval(() => { const t = performance.now(), el = Math.min(2, (t - lastT) / 1000); lastT = t; if (document.hidden) for (let x = 0; x < el; x += 0.05) step(0.05); }, 250); // hidden tabs get no animation frames: keep the logic (and the network) running for two-tab tests
   if (location.hash.startsWith('#bench=')) import('./dev/bench.js').then(m => m.runBench(window.__bl, location.hash.slice(7).split('&')[0]));
   // http://localhost:5179/#play&gun=sniper&map=docks&near&ads&fire jumps straight into a round (handy for screenshots)
   if (location.hash.startsWith('#play')) {

@@ -4,3 +4,7 @@ dist/
 itch/*.zip
 store/**/*.zip
 dist-cg/
+dist-y8/
+private/
+store/y8/
+store/gamejolt/
