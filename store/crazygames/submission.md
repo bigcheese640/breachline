@@ -14,7 +14,7 @@ Files in this folder:
 
 ## Description
 
-Breachline is a 1v1 shooter. Each round you pick a gun, and the first to win three rounds takes the match.
+Breachline is a 1v1 shooter. You pick a gun each round. Against a bot you choose how long the match is: first to 3, 5 or 10 round wins. Online matches are first to 3.
 
 You can play against a bot on Rookie, Standard, Veteran or Elite. To play a friend online, one of you hosts and gets a 4-character room code, and the other types it in. There's also a practice mode with endless rounds against a bot that barely hurts, for learning the maps.
 
