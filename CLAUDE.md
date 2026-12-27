@@ -13,3 +13,7 @@ Browser FPS. v4 is a three.js + Vite rebuild in `src/` (spec: `docs/plan-3d.md`)
 - The game keeps running between automation steps, so rounds play out while you inspect. Freeze it with `__bl.pause()` (dev build) before screenshots, and resume only for the step you're testing.
 - Game logic in `src/logic/` must not import three.js, so the sim can run it in Node.
 - The sim's player is pitched at an ordinary human. After any big bot change, ask Alex for a short playtest before calling balance done.
+
+## Public repo and store pages
+- This repo is public: notes about accounts, money or submissions go in `private/`, never in `docs/`.
+- Before making store pictures or video, reread the site's media rules and look at the rival up close.
