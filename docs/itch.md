@@ -36,7 +36,10 @@ You can also play it on its GitHub page: bigcheese640.github.io/breachline
 
 ## Live now (27 Dec 2026)
 - Page: https://bigcheese640.itch.io/breachline (changed 27 Dec; the old breachline.itch.io links forward to it)
-- Build, description and second devlog are up: https://bigcheese640.itch.io/breachline/devlog/1917460/longer-matches-and-a-next-bot-button
+- Build with the rival's arms fixed (same as commit `b2771dc`), the 3 screenshots from `itch/`, the description and the second devlog are up: https://bigcheese640.itch.io/breachline/devlog/1917460/longer-matches-and-a-next-bot-button
+- Theme (changed 27 Dec): BG #0d1620, BG2 #152331, text #ece6d8, link #f5a83c, headers #fff3d6, buttons #d9362b. Embed BG picture: `store/gamejolt/itch-embed-1280.jpg` (not in git), which must be exactly 1280 x 720 because itch doesn't scale it.
+- Screenshots setting: Sidebar (Auto hides them).
+- Not checked: how the page looks on a phone.
 
 ## Updating the build
 - Uploading a new `breachline-web.zip` with the same name replaces the old file, but it comes in with "This file will be played in the browser" unticked: tick it and Save straight away, or the page has no Run game button. itch can take ~1 min to show "Run game" again.
